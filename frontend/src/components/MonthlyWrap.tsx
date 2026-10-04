@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, ChartPie, CircleDollarSign, Receip
 import type { Budget, Dividend, ExpenseTransaction, StockTransaction } from '../contexts/DataContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatCurrency } from '../utils/formatters';
+import { useFinancialPrivacy } from '../contexts/FinancialPrivacyContext';
 
 interface MonthlyWrapProps {
   monthKey: string;
@@ -19,6 +20,7 @@ interface WrapSlide { key: string; eyebrow: string; title: string; icon: typeof 
 
 export default function MonthlyWrap({ monthKey, userName, expenses, budgets, stockTransactions, dividends, onClose, onOpenReport }: MonthlyWrapProps) {
   const { locale, pick } = useLanguage();
+  const { amount: privateAmount, percentage: privatePercentage } = useFinancialPrivacy();
   const [active, setActive] = useState(0);
   const touchStart = useRef<number | null>(null);
   const monthLabel = new Date(`${monthKey}-01T00:00:00`).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
@@ -60,26 +62,26 @@ export default function MonthlyWrap({ monthKey, userName, expenses, budgets, sto
       content: <div className="monthly-wrap-intro"><p>{pick(`Hai ${userName?.split(' ')[0] || 'Anda'}, mari lihat kembali perjalanan keuangan bulan lalu.`, `Hi ${userName?.split(' ')[0] || 'there'}, let’s look back at your finances last month.`)}</p><strong>{data.transactions.length}</strong><span>{pick('transaksi tercatat', 'transactions recorded')}</span></div>,
     }, {
       key: 'cashflow', eyebrow: pick('ARUS KAS', 'CASH FLOW'), title: pick('Uang masuk dan keluar', 'Money in and out'), icon: data.balance >= 0 ? TrendingUp : TrendingDown, tone: data.balance >= 0 ? 'monthly-wrap-tone-green' : 'monthly-wrap-tone-red',
-      content: <div className="monthly-wrap-metrics"><div><span>{pick('Pemasukan', 'Income')}</span><strong className="text-green-600">{formatCurrency(data.income)}</strong></div><div><span>{pick('Pengeluaran', 'Expenses')}</span><strong className="text-red-600">{formatCurrency(data.spending)}</strong></div><div className="monthly-wrap-metric-wide"><span>{pick('Arus kas bersih', 'Net cash flow')}</span><strong className={data.balance >= 0 ? 'text-green-600' : 'text-red-600'}>{data.balance >= 0 ? '+' : ''}{formatCurrency(data.balance)}</strong></div></div>,
+      content: <div className="monthly-wrap-metrics"><div><span>{pick('Pemasukan', 'Income')}</span><strong className="text-green-600">{privateAmount(formatCurrency(data.income))}</strong></div><div><span>{pick('Pengeluaran', 'Expenses')}</span><strong className="text-red-600">{privateAmount(formatCurrency(data.spending))}</strong></div><div className="monthly-wrap-metric-wide"><span>{pick('Arus kas bersih', 'Net cash flow')}</span><strong className={data.balance >= 0 ? 'text-green-600' : 'text-red-600'}>{privateAmount(`${data.balance >= 0 ? '+' : ''}${formatCurrency(data.balance)}`)}</strong></div></div>,
     }];
     if (data.outgoing.length) result.push({
       key: 'spending', eyebrow: pick('POLA PENGELUARAN', 'SPENDING PATTERN'), title: pick('Ke mana uangmu pergi?', 'Where did your money go?'), icon: ChartPie, tone: 'monthly-wrap-tone-amber',
-      content: <div className="monthly-wrap-facts"><div><span>{pick('Kategori terbesar', 'Top category')}</span><strong>{data.categories[0]?.[0] || '-'}</strong><small>{formatCurrency(data.categories[0]?.[1] || 0)}</small></div><div><span>{pick('Merchant terbesar', 'Top merchant')}</span><strong>{data.merchants[0]?.[0] || '-'}</strong><small>{formatCurrency(data.merchants[0]?.[1] || 0)}</small></div><div><span>{pick('Transaksi terbesar', 'Largest transaction')}</span><strong>{data.largest?.merchant || data.largest?.category || '-'}</strong><small>{formatCurrency(data.largest?.amount || 0)}</small></div></div>,
+      content: <div className="monthly-wrap-facts"><div><span>{pick('Kategori terbesar', 'Top category')}</span><strong>{data.categories[0]?.[0] || '-'}</strong><small>{privateAmount(formatCurrency(data.categories[0]?.[1] || 0))}</small></div><div><span>{pick('Merchant terbesar', 'Top merchant')}</span><strong>{data.merchants[0]?.[0] || '-'}</strong><small>{privateAmount(formatCurrency(data.merchants[0]?.[1] || 0))}</small></div><div><span>{pick('Transaksi terbesar', 'Largest transaction')}</span><strong>{data.largest?.merchant || data.largest?.category || '-'}</strong><small>{privateAmount(formatCurrency(data.largest?.amount || 0))}</small></div></div>,
     });
     if (data.budgetResults.length) result.push({
       key: 'budget', eyebrow: 'BUDGET', title: pick('Bagaimana performa budgetmu?', 'How did your budgets perform?'), icon: Target, tone: 'monthly-wrap-tone-violet',
-      content: <div className="monthly-wrap-budget"><strong>{data.budgetResults.filter((item) => item.percentage <= 100).length} / {data.budgetResults.length}</strong><p>{pick('budget tetap berada di dalam batas', 'budgets stayed within their limits')}</p><div>{data.budgetResults.slice(0, 3).map((item) => <span key={item.id}>{item.category}<b className={item.percentage > 100 ? 'text-red-600' : 'text-green-600'}>{Math.round(item.percentage)}%</b></span>)}</div></div>,
+      content: <div className="monthly-wrap-budget"><strong>{data.budgetResults.filter((item) => item.percentage <= 100).length} / {data.budgetResults.length}</strong><p>{pick('budget tetap berada di dalam batas', 'budgets stayed within their limits')}</p><div>{data.budgetResults.slice(0, 3).map((item) => <span key={item.id}>{item.category}<b className={item.percentage > 100 ? 'text-red-600' : 'text-green-600'}>{privatePercentage(`${Math.round(item.percentage)}%`)}</b></span>)}</div></div>,
     });
     if (data.stockActivity.length || data.dividendActivity.length) result.push({
       key: 'investing', eyebrow: pick('AKTIVITAS INVESTASI', 'INVESTMENT ACTIVITY'), title: pick('Investasimu bulan lalu', 'Your investments last month'), icon: CircleDollarSign, tone: 'monthly-wrap-tone-green',
-      content: <div className="monthly-wrap-metrics"><div><span>{pick('Transaksi saham', 'Stock transactions')}</span><strong>{data.stockActivity.length}</strong></div><div><span>{pick('Pembayaran dividen', 'Dividend payments')}</span><strong>{data.dividendActivity.length}</strong></div><div className="monthly-wrap-metric-wide"><span>{pick('Total dividen', 'Total dividends')}</span><strong className="text-green-600">{formatCurrency(data.dividendActivity.reduce((sum, item) => sum + item.amount, 0))}</strong></div></div>,
+      content: <div className="monthly-wrap-metrics"><div><span>{pick('Transaksi saham', 'Stock transactions')}</span><strong>{data.stockActivity.length}</strong></div><div><span>{pick('Pembayaran dividen', 'Dividend payments')}</span><strong>{data.dividendActivity.length}</strong></div><div className="monthly-wrap-metric-wide"><span>{pick('Total dividen', 'Total dividends')}</span><strong className="text-green-600">{privateAmount(formatCurrency(data.dividendActivity.reduce((sum, item) => sum + item.amount, 0)))}</strong></div></div>,
     });
     result.push({
       key: 'finish', eyebrow: pick('SELESAI', 'THAT’S A WRAP'), title: pick(`${monthLabel} sudah dirangkum`, `${monthLabel} is all wrapped up`), icon: ReceiptText, tone: 'monthly-wrap-tone-blue',
       content: <div className="monthly-wrap-finish"><p>{pick('Lihat laporan lengkap untuk memeriksa transaksi, kategori, sumber saldo, dan budget secara rinci.', 'Open the full report to review transactions, categories, fund sources, and budgets in detail.')}</p><button type="button" onClick={onOpenReport}><CalendarDays className="h-4 w-4" />{pick('Lihat laporan lengkap', 'View full report')}</button></div>,
     });
     return result;
-  }, [data, monthLabel, onOpenReport, pick, userName]);
+  }, [data, monthLabel, onOpenReport, pick, privateAmount, privatePercentage, userName]);
 
   const go = (next: number) => setActive(Math.max(0, Math.min(slides.length - 1, next)));
   useEffect(() => {

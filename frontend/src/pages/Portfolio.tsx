@@ -8,6 +8,8 @@ import { formatCurrency, formatCurrencyCode } from '../utils/formatters';
 import { useModalFocusTrap } from '../utils/useModalFocusTrap';
 import PortfolioReportPreview, { type PortfolioReportAsset, type PortfolioReportDividend, type PortfolioReportTransaction } from '../components/PortfolioReportPreview';
 import { useLanguage } from '../contexts/LanguageContext';
+import FinancialPrivacyToggle from '../components/FinancialPrivacyToggle';
+import { useFinancialPrivacy } from '../contexts/FinancialPrivacyContext';
 
 const ASSET_TYPES = [
   ['stock', 'Saham'], ['etf', 'ETF'], ['money_market_fund', 'Reksa Dana Pasar Uang (RDPU)'], ['mutual_fund', 'Reksa Dana Lainnya'], ['bond', 'Obligasi'],
@@ -61,6 +63,7 @@ const formatAssetAmount = (value: string, currency: string) => {
 
 export default function Portfolio() {
   const { locale, t, pick } = useLanguage();
+  const { hidden: financialValuesHidden, amount: privateAmount, percentage: privatePercentage } = useFinancialPrivacy();
   // ✅ ambil context apa adanya (tetap), tapi kita bikin aman kalau ada field yang belum disediakan
   const data: any = useData();
 
@@ -700,15 +703,15 @@ export default function Portfolio() {
           {visibleHoldings.length > 0 && <div className="flex items-center justify-between pt-1"><p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Saham</p><span className="text-xs text-gray-400">{visibleHoldings.length} aset</span></div>}
           {visibleHoldings.map((holding: any) => <div key={`mobile-stock-${holding.ticker}`} className="rounded-xl border border-gray-200 p-4">
             <div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-gray-900">{holding.ticker}</p><p className="text-xs text-gray-500 mt-0.5">{holding.totalLots} lot · {holding.totalShares} lembar</p></div><span className="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded-full">Saham</span></div>
-            <div className="grid grid-cols-2 gap-3 mt-4"><div><p className="text-xs text-gray-500">Modal</p><p className="text-sm font-medium mt-1">{formatCurrency(num(holding.costBasis) || 0)}</p></div><div className="text-right"><p className="text-xs text-gray-500">Nilai kini</p><p className="text-sm font-semibold mt-1">{formatCurrency(num(holding.marketValue) || 0)}</p></div></div>
-            <div className="flex items-end justify-between gap-3 mt-4 pt-3 border-t border-gray-100"><div><p className="text-xs text-gray-500">P/L</p><p className={`text-sm font-semibold mt-1 ${num(holding.unrealizedPL) >= 0 ? 'text-green-600' : 'text-red-600'}`}>{num(holding.unrealizedPL) >= 0 ? '+' : ''}{formatCurrency(num(holding.unrealizedPL) || 0)} <span className="text-xs">({(num(holding.unrealizedPLPercent) || 0).toFixed(2)}%)</span></p></div><button onClick={() => { setSelectedTicker(holding.ticker); setPriceForm({ ticker: holding.ticker, price: String(holding.currentPrice || '') }); setShowUpdatePrice(true); }} className="p-2.5 text-blue-600 bg-blue-50 rounded-lg" aria-label={`Update harga ${holding.ticker}`}><Pencil className="w-4 h-4" /></button></div>
+            <div className="grid grid-cols-2 gap-3 mt-4"><div><p className="text-xs text-gray-500">Modal</p><p className="text-sm font-medium mt-1">{privateAmount(formatCurrency(num(holding.costBasis) || 0))}</p></div><div className="text-right"><p className="text-xs text-gray-500">Nilai kini</p><p className="text-sm font-semibold mt-1">{privateAmount(formatCurrency(num(holding.marketValue) || 0))}</p></div></div>
+            <div className="flex items-end justify-between gap-3 mt-4 pt-3 border-t border-gray-100"><div><p className="text-xs text-gray-500">P/L</p><p className={`text-sm font-semibold mt-1 ${num(holding.unrealizedPL) >= 0 ? 'text-green-600' : 'text-red-600'}`}>{financialValuesHidden ? '' : num(holding.unrealizedPL) >= 0 ? '+' : ''}{privateAmount(formatCurrency(num(holding.unrealizedPL) || 0))} <span className="text-xs">({privatePercentage(`${(num(holding.unrealizedPLPercent) || 0).toFixed(2)}%`)})</span></p></div><button onClick={() => { setSelectedTicker(holding.ticker); setPriceForm({ ticker: holding.ticker, price: String(holding.currentPrice || '') }); setShowUpdatePrice(true); }} className="p-2.5 text-blue-600 bg-blue-50 rounded-lg" aria-label={`Update harga ${holding.ticker}`}><Pencil className="w-4 h-4" /></button></div>
           </div>)}
           {visibleAssetSections.map(([assetType, assets]) => <div key={`mobile-section-${assetType}`} className="space-y-3 pt-1">
             <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{assetTypeLabel(assetType)}</p><span className="text-xs text-gray-400">{assets.length} aset</span></div>
             {assets.map((asset) => <div key={`mobile-asset-${asset.id}`} className="rounded-xl border border-gray-200 p-4">
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-semibold text-gray-900 truncate">{asset.name}</p><p className="text-xs text-gray-500 mt-0.5">{asset.symbol ? `${asset.symbol} · ` : ''}{assetQuantitySummary(asset)}</p></div><span className="shrink-0 px-2 py-1 bg-violet-50 text-violet-700 text-xs rounded-full">{assetTypeLabel(asset.asset_type)}</span></div>
-            <div className="grid grid-cols-2 gap-3 mt-4"><div><p className="text-xs text-gray-500">Modal</p><p className="text-sm font-medium mt-1">{asset.currency === 'IDR' ? formatCurrency(asset.cost_basis) : formatAssetCurrency(asset.quantity * asset.average_price, asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs text-gray-500">≈ {formatCurrency(asset.cost_basis)}</p>}</div><div className="text-right"><p className="text-xs text-gray-500">Nilai kini</p><p className="text-sm font-semibold mt-1">{asset.currency === 'IDR' ? formatCurrency(asset.market_value) : formatAssetCurrency(asset.quantity * asset.current_price, asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs text-gray-500">≈ {formatCurrency(asset.market_value)}</p>}</div></div>
-            <div className="flex items-end justify-between gap-3 mt-4 pt-3 border-t border-gray-100"><div><p className="text-xs text-gray-500">P/L</p><p className={`text-sm font-semibold mt-1 ${asset.unrealized_pl >= 0 ? 'text-green-600' : 'text-red-600'}`}>{asset.unrealized_pl >= 0 ? '+' : ''}{formatCurrency(asset.unrealized_pl)}</p></div><div className="flex gap-1"><button onClick={() => openEditAsset(asset)} className="p-2.5 text-blue-600 bg-blue-50 rounded-lg" aria-label={`Edit ${asset.name}`}><Pencil className="w-4 h-4" /></button><button onClick={() => deleteAsset(asset)} className="p-2.5 text-red-600 bg-red-50 rounded-lg" aria-label={`Hapus ${asset.name}`}><Trash2 className="w-4 h-4" /></button></div></div>
+            <div className="grid grid-cols-2 gap-3 mt-4"><div><p className="text-xs text-gray-500">Modal</p><p className="text-sm font-medium mt-1">{asset.currency === 'IDR' ? privateAmount(formatCurrency(asset.cost_basis)) : privateAmount(formatAssetCurrency(asset.quantity * asset.average_price, asset.currency), asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs text-gray-500">≈ {privateAmount(formatCurrency(asset.cost_basis))}</p>}</div><div className="text-right"><p className="text-xs text-gray-500">Nilai kini</p><p className="text-sm font-semibold mt-1">{asset.currency === 'IDR' ? privateAmount(formatCurrency(asset.market_value)) : privateAmount(formatAssetCurrency(asset.quantity * asset.current_price, asset.currency), asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs text-gray-500">≈ {privateAmount(formatCurrency(asset.market_value))}</p>}</div></div>
+            <div className="flex items-end justify-between gap-3 mt-4 pt-3 border-t border-gray-100"><div><p className="text-xs text-gray-500">P/L</p><p className={`text-sm font-semibold mt-1 ${asset.unrealized_pl >= 0 ? 'text-green-600' : 'text-red-600'}`}>{financialValuesHidden ? '' : asset.unrealized_pl >= 0 ? '+' : ''}{privateAmount(formatCurrency(asset.unrealized_pl))}</p></div><div className="flex gap-1"><button onClick={() => openEditAsset(asset)} className="p-2.5 text-blue-600 bg-blue-50 rounded-lg" aria-label={`Edit ${asset.name}`}><Pencil className="w-4 h-4" /></button><button onClick={() => deleteAsset(asset)} className="p-2.5 text-red-600 bg-red-50 rounded-lg" aria-label={`Hapus ${asset.name}`}><Trash2 className="w-4 h-4" /></button></div></div>
             </div>)}
           </div>)}
         </div>
@@ -727,9 +730,9 @@ export default function Portfolio() {
               {visibleHoldings.map((holding: any) => <tr key={`stock-${holding.ticker}`} className="border-b border-gray-100 hover:bg-gray-50">
                 <td className="py-2.5 px-3"><p className="font-medium text-gray-900">{holding.ticker}</p><p className="text-xs text-gray-500">{holding.totalLots} lot · {holding.totalShares} lembar</p></td>
                 <td className="py-2.5 px-3 text-sm text-gray-700">Saham</td>
-                <td className="py-2.5 px-3 text-right text-sm">{formatCurrency(num(holding.costBasis) || 0)}</td>
-                <td className="py-2.5 px-3 text-right font-medium">{formatCurrency(num(holding.marketValue) || 0)}</td>
-                <td className={`py-2.5 px-3 text-right text-sm font-medium ${num(holding.unrealizedPL) >= 0 ? 'text-green-600' : 'text-red-600'}`}><p>{num(holding.unrealizedPL) >= 0 ? '+' : ''}{formatCurrency(num(holding.unrealizedPL) || 0)}</p><p className="text-xs">({num(holding.unrealizedPLPercent) >= 0 ? '+' : ''}{(num(holding.unrealizedPLPercent) || 0).toFixed(2)}%)</p></td>
+                <td className="py-2.5 px-3 text-right text-sm">{privateAmount(formatCurrency(num(holding.costBasis) || 0))}</td>
+                <td className="py-2.5 px-3 text-right font-medium">{privateAmount(formatCurrency(num(holding.marketValue) || 0))}</td>
+                <td className={`py-2.5 px-3 text-right text-sm font-medium ${num(holding.unrealizedPL) >= 0 ? 'text-green-600' : 'text-red-600'}`}><p>{financialValuesHidden ? '' : num(holding.unrealizedPL) >= 0 ? '+' : ''}{privateAmount(formatCurrency(num(holding.unrealizedPL) || 0))}</p><p className="text-xs">({financialValuesHidden ? '' : num(holding.unrealizedPLPercent) >= 0 ? '+' : ''}{privatePercentage(`${(num(holding.unrealizedPLPercent) || 0).toFixed(2)}%`)})</p></td>
                 <td className="py-2.5 px-3 text-right"><button onClick={() => { setSelectedTicker(holding.ticker); setPriceForm({ ticker: holding.ticker, price: String(holding.currentPrice || '') }); setShowUpdatePrice(true); }} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg" aria-label={`Update harga ${holding.ticker}`}><Pencil className="w-4 h-4" /></button></td>
               </tr>)}
               {visibleAssetSections.map(([assetType, assets]) => <Fragment key={`section-${assetType}`}>
@@ -737,9 +740,9 @@ export default function Portfolio() {
               {assets.map((asset) => <tr key={`asset-${asset.id}`} className="border-b border-gray-100 hover:bg-gray-50">
               <td className="py-2.5 px-3"><p className="font-medium text-gray-900">{asset.name}</p><p className="text-xs text-gray-500">{asset.symbol || 'Tanpa simbol'} · {assetQuantitySummary(asset)}</p></td>
               <td className="py-2.5 px-3 text-sm text-gray-700">{assetTypeLabel(asset.asset_type)}</td>
-              <td className="py-2.5 px-3 text-right text-sm"><p>{asset.currency === 'IDR' ? formatCurrency(asset.cost_basis) : formatAssetCurrency(asset.quantity * asset.average_price, asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs text-gray-500 mt-0.5">≈ {formatCurrency(asset.cost_basis)}</p>}</td>
-              <td className="py-2.5 px-3 text-right font-medium"><p>{asset.currency === 'IDR' ? formatCurrency(asset.market_value) : formatAssetCurrency(asset.quantity * asset.current_price, asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs font-normal text-gray-500 mt-0.5">≈ {formatCurrency(asset.market_value)}</p>}</td>
-              <td className={`py-2.5 px-3 text-right text-sm font-medium ${asset.unrealized_pl >= 0 ? 'text-green-600' : 'text-red-600'}`}><p>{asset.unrealized_pl >= 0 ? '+' : ''}{asset.currency === 'IDR' ? formatCurrency(asset.unrealized_pl) : formatAssetCurrency(asset.quantity * (asset.current_price - asset.average_price), asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs font-normal text-gray-500 mt-0.5">≈ {formatCurrency(asset.unrealized_pl)}</p>}</td>
+              <td className="py-2.5 px-3 text-right text-sm"><p>{asset.currency === 'IDR' ? privateAmount(formatCurrency(asset.cost_basis)) : privateAmount(formatAssetCurrency(asset.quantity * asset.average_price, asset.currency), asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs text-gray-500 mt-0.5">≈ {privateAmount(formatCurrency(asset.cost_basis))}</p>}</td>
+              <td className="py-2.5 px-3 text-right font-medium"><p>{asset.currency === 'IDR' ? privateAmount(formatCurrency(asset.market_value)) : privateAmount(formatAssetCurrency(asset.quantity * asset.current_price, asset.currency), asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs font-normal text-gray-500 mt-0.5">≈ {privateAmount(formatCurrency(asset.market_value))}</p>}</td>
+              <td className={`py-2.5 px-3 text-right text-sm font-medium ${asset.unrealized_pl >= 0 ? 'text-green-600' : 'text-red-600'}`}><p>{financialValuesHidden ? '' : asset.unrealized_pl >= 0 ? '+' : ''}{asset.currency === 'IDR' ? privateAmount(formatCurrency(asset.unrealized_pl)) : privateAmount(formatAssetCurrency(asset.quantity * (asset.current_price - asset.average_price), asset.currency), asset.currency)}</p>{asset.currency !== 'IDR' && <p className="text-xs font-normal text-gray-500 mt-0.5">≈ {privateAmount(formatCurrency(asset.unrealized_pl))}</p>}</td>
               <td className="py-2.5 px-3"><div className="flex justify-end gap-2"><button onClick={() => openEditAsset(asset)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"><Pencil className="w-4 h-4" /></button><button onClick={() => deleteAsset(asset)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4" /></button></div></td>
               </tr>)}
               </Fragment>)}
@@ -753,35 +756,35 @@ export default function Portfolio() {
       {/* Portfolio Summary Cards */}
       <div className="portfolio-summary-grid order-2 grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-6">
         <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200 min-w-0">
-          <p className="text-sm text-gray-600 mb-1">{pick('Nilai Portofolio', 'Portfolio Value')}</p>
-          <p className="text-lg sm:text-2xl font-bold text-gray-900 break-words">{formatCurrency(portfolioMetrics.totalValue)}</p>
-          <p className="text-xs text-gray-500 mt-1">{pick('Modal', 'Cost')}: {formatCurrency(portfolioMetrics.totalCost)}</p>
+          <div className="mb-1 flex items-start justify-between gap-2"><p className="text-sm text-gray-600">{pick('Nilai Portofolio', 'Portfolio Value')}</p><FinancialPrivacyToggle /></div>
+          <p className="text-lg sm:text-2xl font-bold text-gray-900 break-words">{privateAmount(formatCurrency(portfolioMetrics.totalValue))}</p>
+          <p className="text-xs text-gray-500 mt-1">{pick('Modal', 'Cost')}: {privateAmount(formatCurrency(portfolioMetrics.totalCost))}</p>
         </div>
 
         <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200 min-w-0">
           <p className="text-sm text-gray-600 mb-1">Unrealized P/L</p>
           <p className={`text-lg sm:text-2xl font-bold break-words ${portfolioMetrics.unrealizedPL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-            {portfolioMetrics.unrealizedPL >= 0 ? '+' : ''}
-            {formatCurrency(portfolioMetrics.unrealizedPL)}
+            {financialValuesHidden ? '' : portfolioMetrics.unrealizedPL >= 0 ? '+' : ''}
+            {privateAmount(formatCurrency(portfolioMetrics.unrealizedPL))}
           </p>
           <p className={`text-xs mt-1 ${portfolioMetrics.unrealizedPL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-            {portfolioMetrics.unrealizedPLPercent >= 0 ? '+' : ''}
-            {portfolioMetrics.unrealizedPLPercent.toFixed(2)}%
+            {financialValuesHidden ? '' : portfolioMetrics.unrealizedPLPercent >= 0 ? '+' : ''}
+            {privatePercentage(`${portfolioMetrics.unrealizedPLPercent.toFixed(2)}%`)}
           </p>
         </div>
 
         <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200 min-w-0">
           <p className="text-sm text-gray-600 mb-1">Realized P/L</p>
           <p className={`text-lg sm:text-2xl font-bold break-words ${portfolioMetrics.realizedPL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-            {portfolioMetrics.realizedPL >= 0 ? '+' : ''}
-            {formatCurrency(portfolioMetrics.realizedPL)}
+            {financialValuesHidden ? '' : portfolioMetrics.realizedPL >= 0 ? '+' : ''}
+            {privateAmount(formatCurrency(portfolioMetrics.realizedPL))}
           </p>
           <p className="text-xs text-gray-500 mt-1">{pick('Dari transaksi jual', 'From sell transactions')}</p>
         </div>
 
         <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200 min-w-0">
           <p className="text-sm text-gray-600 mb-1">{pick('Total Dividen', 'Total Dividends')}</p>
-          <p className="text-lg sm:text-2xl font-bold text-green-600 break-words">{formatCurrency(portfolioMetrics.totalDividends)}</p>
+          <p className="text-lg sm:text-2xl font-bold text-green-600 break-words">{privateAmount(formatCurrency(portfolioMetrics.totalDividends))}</p>
           <p className="text-xs text-gray-500 mt-1">{dividends.length} {pick('pembayaran', 'payments')}</p>
         </div>
       </div>
@@ -819,12 +822,12 @@ export default function Portfolio() {
                         </span>
                       </div>
                       <p className="text-sm text-gray-600 mt-1">
-                        {lots} lot @ {formatCurrency(pricePerShare)}
+                        {lots} lot @ {privateAmount(formatCurrency(pricePerShare))}
                       </p>
                       <p className="text-xs text-gray-500">Tanggal: {new Date(tx.date).toLocaleDateString(locale)}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-medium text-gray-900">{formatCurrency(shares * pricePerShare + fee)}</p>
+                      <p className="font-medium text-gray-900">{privateAmount(formatCurrency(shares * pricePerShare + fee))}</p>
                       <p className="text-xs text-gray-500">{shares.toLocaleString('id-ID')} lembar</p>
                       <div className="mt-2 flex items-center justify-end gap-3">
                         <button type="button" onClick={() => openEditTransaction(tx)} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800" title="Edit transaksi">
@@ -865,7 +868,7 @@ export default function Portfolio() {
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="font-semibold text-green-600">{formatCurrency(total)}</p>
+                      <p className="font-semibold text-green-600">{privateAmount(formatCurrency(total))}</p>
                       <div className="mt-1 flex justify-end gap-2"><button type="button" onClick={() => openEditDividend(div)} className="text-xs text-blue-600">Edit</button><button type="button" onClick={() => void handleDeleteDividend(div)} className="text-xs text-red-600">Hapus</button></div>
                     </div>
                   </div>

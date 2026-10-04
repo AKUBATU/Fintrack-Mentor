@@ -1925,7 +1925,39 @@ html {
 .finance-balance-heading {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: .75rem;
+}
+
+.financial-privacy-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-height: 2rem;
+  padding: .38rem .55rem;
+  border: 1px solid #e2e8f0;
+  border-radius: .5rem;
+  background: #f8fafc;
+  color: #475569;
+  font-size: .7rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+}
+
+.financial-privacy-toggle:hover { border-color: #bfdbfe; background: #eff6ff; color: #2563eb; }
+.financial-privacy-toggle:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.financial-privacy-toggle-inverse { border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .14); color: white; }
+.financial-privacy-toggle-inverse:hover { border-color: rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .22); color: white; }
+.dark .financial-privacy-toggle { border-color: #334155; background: #172033; color: #cbd5e1; }
+.dark .financial-privacy-toggle:hover { border-color: #3b82f6; background: #172554; color: #bfdbfe; }
+.dark .financial-privacy-toggle-inverse { border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .12); color: white; }
+
+@media (max-width: 640px) {
+  .financial-privacy-toggle span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .financial-privacy-toggle { width: 2rem; padding: .35rem; }
 }
 
 .finance-balance-icon {

@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { DataProvider } from './contexts/DataContext';
 import Layout from './components/Layout';
 import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
+import { FinancialPrivacyProvider } from './contexts/FinancialPrivacyContext';
 
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
@@ -85,10 +86,12 @@ export default function App() {
     <LanguageProvider>
       <Router>
         <AuthProvider>
-          <DataProvider>
-            <Suspense fallback={<PageLoader />}><AppRoutes /></Suspense>
-            <Toaster position="top-right" richColors closeButton />
-          </DataProvider>
+          <FinancialPrivacyProvider>
+            <DataProvider>
+              <Suspense fallback={<PageLoader />}><AppRoutes /></Suspense>
+              <Toaster position="top-right" richColors closeButton />
+            </DataProvider>
+          </FinancialPrivacyProvider>
         </AuthProvider>
       </Router>
     </LanguageProvider>

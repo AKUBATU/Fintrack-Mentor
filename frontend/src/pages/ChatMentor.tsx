@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { api } from '../services/api';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
+import { useFinancialPrivacy } from '../contexts/FinancialPrivacyContext';
 
 interface Message {
   id: string;
@@ -13,6 +14,7 @@ interface Message {
 }
 
 export default function ChatMentor() {
+  const { text: privateFinancialText } = useFinancialPrivacy();
   const { user } = useAuth();
   const { language, locale, t } = useLanguage();
   const [messages, setMessages] = useState<Message[]>(() => [{ id: 'welcome', role: 'assistant', content: t('chat.welcome'), timestamp: new Date() }]);
@@ -112,7 +114,7 @@ export default function ChatMentor() {
                 {user?.name?.trim()?.[0]?.toUpperCase() || 'U'}
               </div>}
               <div className={`mentor-message-content ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
-                <div className={`mentor-bubble rounded-2xl px-4 py-3 ${message.role === 'user' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-900'}`}><p className="text-sm whitespace-pre-wrap">{message.content}</p></div>
+                <div className={`mentor-bubble rounded-2xl px-4 py-3 ${message.role === 'user' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-900'}`}><p className="text-sm whitespace-pre-wrap">{privateFinancialText(message.content)}</p></div>
                 <p className="text-xs text-gray-500 mt-1 px-2">{formatTime(message.timestamp)}</p>
               </div>
             </div>

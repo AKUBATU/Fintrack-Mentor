@@ -22,6 +22,8 @@ import MonthlyWrap from '../components/MonthlyWrap'
 import FinancialReportPreview from '../components/FinancialReportPreview'
 import { downloadTransactionsCsv } from '../utils/exportTransactionsCsv'
 import { useModalFocusTrap } from '../utils/useModalFocusTrap'
+import FinancialPrivacyToggle from '../components/FinancialPrivacyToggle'
+import { useFinancialPrivacy } from '../contexts/FinancialPrivacyContext'
 
 const getLocalDateValue = () => {
   const today = new Date()
@@ -50,6 +52,7 @@ const isInBudgetPeriod = (dateValue: string, referenceDateValue: string, period:
 export default function Dashboard() {
   const { user } = useAuth()
   const { locale, t, pick } = useLanguage()
+  const { hidden: financialValuesHidden, amount: privateAmount, percentage: privatePercentage } = useFinancialPrivacy()
   const { accountDataLoading, expenses, holdings, budgets, investmentAssets, userProfile, stockTransactions, dividends, fundAccounts } = useData()
   const portfolioLoading = accountDataLoading
   const currentMonth = getLocalDateValue().slice(0, 7)
@@ -222,12 +225,12 @@ export default function Dashboard() {
             </div>
           </div>
           <p className="text-sm text-gray-600 mb-1">{pick('Total Pengeluaran', 'Total Expenses')}</p>
-          <p className="text-2xl font-bold text-gray-900">{formatCurrency(metrics.totalExpenses)}</p>
+          <p className="text-2xl font-bold text-gray-900">{privateAmount(formatCurrency(metrics.totalExpenses))}</p>
           <div className="mt-2">
             <div className="flex items-center text-sm">
               <span className="text-gray-600">
                 {metrics.totalBudget > 0
-                  ? `${pick('Budget', 'Budget')} ${metrics.budgetCategory === 'Keseluruhan' ? '' : `${metrics.budgetCategory} `}${metrics.budgetPeriodLabel}: ${formatCurrency(metrics.totalBudget)}`
+                  ? `${pick('Budget', 'Budget')} ${metrics.budgetCategory === 'Keseluruhan' ? '' : `${metrics.budgetCategory} `}${metrics.budgetPeriodLabel}: ${privateAmount(formatCurrency(metrics.totalBudget))}`
                   : pick(`Belum ada budget bulanan untuk ${selectedMonthLabel}`, `No monthly budget for ${selectedMonthLabel}`)}
               </span>
             </div>
@@ -235,10 +238,10 @@ export default function Dashboard() {
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div
                   className={`h-2 rounded-full ${metrics.budgetUsage > 90 ? 'bg-red-500' : 'bg-blue-500'}`}
-                  style={{ width: `${Math.min(metrics.budgetUsage, 100)}%` }}
+                  style={{ width: financialValuesHidden ? '0%' : `${Math.min(metrics.budgetUsage, 100)}%` }}
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-1">{pick('Terpakai', 'Used')} {formatCurrency(metrics.budgetSpent)} ({metrics.budgetUsage.toFixed(1)}%)</p>
+              <p className="text-xs text-gray-500 mt-1">{pick('Terpakai', 'Used')} {privateAmount(formatCurrency(metrics.budgetSpent))} ({privatePercentage(`${metrics.budgetUsage.toFixed(1)}%`)})</p>
             </>}
           </div>
         </div>
@@ -248,15 +251,18 @@ export default function Dashboard() {
             <TrendingUp className="w-6 h-6 text-green-600" />
           </div>
           <p className="text-sm text-gray-600 mb-1">{pick('Total Pemasukan', 'Total Income')}</p>
-          <p className="text-2xl font-bold text-green-600">{formatCurrency(metrics.totalIncome)}</p>
+          <p className="text-2xl font-bold text-green-600">{privateAmount(formatCurrency(metrics.totalIncome))}</p>
         </div>
 
         <div className="dashboard-metric dashboard-balance-card bg-white rounded-xl shadow-sm p-5 border border-gray-200">
-          <div className={`p-2 rounded-lg w-fit mb-4 ${metrics.cashFlowBalance >= 0 ? 'bg-green-100' : 'bg-red-100'}`}>
-            <Wallet className={`w-6 h-6 ${metrics.cashFlowBalance >= 0 ? 'text-green-600' : 'text-red-600'}`} />
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div className={`p-2 rounded-lg ${metrics.cashFlowBalance >= 0 ? 'bg-green-100' : 'bg-red-100'}`}>
+              <Wallet className={`w-6 h-6 ${metrics.cashFlowBalance >= 0 ? 'text-green-600' : 'text-red-600'}`} />
+            </div>
+            <FinancialPrivacyToggle />
           </div>
           <p className="text-sm text-gray-600 mb-1">{pick('Arus Kas Bersih', 'Net Cash Flow')}</p>
-          <p className={`text-3xl font-bold ${metrics.cashFlowBalance >= 0 ? 'text-green-600' : 'text-red-600'}`}>{formatCurrency(metrics.cashFlowBalance)}</p>
+          <p className={`text-3xl font-bold ${metrics.cashFlowBalance >= 0 ? 'text-green-600' : 'text-red-600'}`}>{privateAmount(formatCurrency(metrics.cashFlowBalance))}</p>
           <p className="text-xs text-gray-500 mt-2">{pick(`Pemasukan dikurangi pengeluaran pada ${selectedMonthLabel}`, `Income minus expenses in ${selectedMonthLabel}`)}</p>
         </div>
 
@@ -269,7 +275,7 @@ export default function Dashboard() {
           <p className="text-sm text-gray-600 mb-1">{pick('Nilai Portofolio', 'Portfolio Value')}</p>
           {portfolioLoading
             ? <div className="mt-2 h-8 w-40 animate-pulse rounded bg-gray-100" />
-            : <p className="text-2xl font-bold text-gray-900">{formatCurrency(metrics.portfolioValue)}</p>}
+            : <p className="text-2xl font-bold text-gray-900">{privateAmount(formatCurrency(metrics.portfolioValue))}</p>}
         </div>
 
         <div className="dashboard-metric dashboard-profit-card bg-white rounded-xl shadow-sm p-5 border border-gray-200">
@@ -285,11 +291,11 @@ export default function Dashboard() {
           <p className="text-sm text-gray-600 mb-1">Unrealized P/L</p>
           {portfolioLoading ? <div className="mt-2 space-y-2"><div className="h-8 w-40 animate-pulse rounded bg-gray-100" /><div className="h-4 w-16 animate-pulse rounded bg-gray-100" /></div> : <>
             <p className={`text-2xl font-bold ${metrics.unrealizedPL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-              {formatCurrency(metrics.unrealizedPL)}
+              {privateAmount(formatCurrency(metrics.unrealizedPL))}
             </p>
             <p className={`text-sm mt-1 ${metrics.unrealizedPL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-              {metrics.unrealizedPLPercent > 0 ? '+' : ''}
-              {metrics.unrealizedPLPercent.toFixed(2)}%
+              {financialValuesHidden ? '' : metrics.unrealizedPLPercent > 0 ? '+' : ''}
+              {privatePercentage(`${metrics.unrealizedPLPercent.toFixed(2)}%`)}
             </p>
           </>}
         </div>
@@ -313,7 +319,7 @@ export default function Dashboard() {
           <div>
             <p className="font-medium text-yellow-900">{pick('Budget hampir terpakai', 'Budget nearly used')}</p>
             <p className="text-sm text-yellow-700 mt-1">
-              {pick(`Anda telah menggunakan ${metrics.budgetUsage.toFixed(1)}% dari budget ${metrics.budgetPeriodLabel}.`, `You have used ${metrics.budgetUsage.toFixed(1)}% of your ${metrics.budgetPeriodLabel} budget.`)}
+              {pick(`Penggunaan budget ${metrics.budgetPeriodLabel} sudah melewati batas pengingat.`, `Your ${metrics.budgetPeriodLabel} budget has passed the reminder threshold.`)}
             </p>
           </div>
         </div>
@@ -329,7 +335,7 @@ export default function Dashboard() {
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="date" />
               <YAxis />
-              <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+              <Tooltip formatter={(value) => privateAmount(formatCurrency(Number(value)))} />
               <Bar dataKey="amount" fill="#3B82F6" />
             </BarChart>
           </ResponsiveContainer>
@@ -353,7 +359,7 @@ export default function Dashboard() {
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                <Tooltip formatter={(value) => privateAmount(formatCurrency(Number(value)))} />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
               </RechartsPie>
             </ResponsiveContainer>
@@ -377,10 +383,10 @@ export default function Dashboard() {
                 </p>
               </div>
               <div className="dashboard-holding-value text-right shrink-0">
-                <p className="font-medium text-gray-900">{formatCurrency(holding.marketValue)}</p>
+                <p className="font-medium text-gray-900">{privateAmount(formatCurrency(holding.marketValue))}</p>
                 <p className={`text-sm ${holding.unrealizedPL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {holding.unrealizedPL >= 0 ? '+' : ''}
-                  {formatCurrency(holding.unrealizedPL)} ({holding.unrealizedPLPercent.toFixed(2)}%)
+                  {financialValuesHidden ? '' : holding.unrealizedPL >= 0 ? '+' : ''}
+                  {privateAmount(formatCurrency(holding.unrealizedPL))} ({privatePercentage(`${holding.unrealizedPLPercent.toFixed(2)}%`)})
                 </p>
               </div>
             </div>

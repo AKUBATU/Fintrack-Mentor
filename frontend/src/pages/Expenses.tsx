@@ -9,6 +9,8 @@ import { formatCurrency } from '../utils/formatters';
 import FinancialReportPreview from '../components/FinancialReportPreview';
 import { useLanguage } from '../contexts/LanguageContext';
 import { downloadTransactionsCsv } from '../utils/exportTransactionsCsv';
+import FinancialPrivacyToggle from '../components/FinancialPrivacyToggle';
+import { useFinancialPrivacy } from '../contexts/FinancialPrivacyContext';
 
 type AutoPred = { category: string; confidence: number } | null;
 
@@ -22,6 +24,7 @@ const getLocalDateValue = () => {
 
 export default function Expenses() {
   const { locale, t, pick } = useLanguage();
+  const { hidden: financialValuesHidden, amount: privateAmount, percentage: privatePercentage } = useFinancialPrivacy();
   const {
     expenses,
     addExpense,
@@ -662,13 +665,16 @@ export default function Expenses() {
             <div className="finance-balance-decoration finance-balance-decoration-two" />
             <div className="finance-balance-content">
               <div className="finance-balance-heading">
-                <div className="finance-balance-icon"><WalletCards className="w-5 h-5" /></div>
-                <div>
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="finance-balance-icon"><WalletCards className="w-5 h-5" /></div>
+                  <div>
                   <p className="finance-balance-label">{pick('Saldo', 'Balance')} {fundSourceLabels[summarySource]}</p>
                   <p className="finance-balance-period">{pick('Pemasukan dikurangi pengeluaran', 'Income minus expenses')}</p>
+                  </div>
                 </div>
+                <FinancialPrivacyToggle inverse />
               </div>
-              <p className="finance-balance-value">{formatCurrency(financeSummary.balance)}</p>
+              <p className="finance-balance-value">{privateAmount(formatCurrency(financeSummary.balance))}</p>
               <div className="finance-balance-footer">
                 <span className={`finance-cashflow-badge ${financeSummary.balance >= 0 ? 'finance-cashflow-positive' : 'finance-cashflow-negative'}`}>
                   {financeSummary.balance >= 0 ? pick('Arus kas positif', 'Positive cash flow') : pick('Arus kas negatif', 'Negative cash flow')}
@@ -680,11 +686,11 @@ export default function Expenses() {
           <div className="finance-flow-grid">
             <div className="finance-flow-card finance-income-card">
               <p className="text-sm text-gray-600">{pick('Pemasukan', 'Income')}</p>
-              <p className="text-xl font-bold text-green-600">+{formatCurrency(financeSummary.totalIncome)}</p>
+              <p className="text-xl font-bold text-green-600">{financialValuesHidden ? '' : '+'}{privateAmount(formatCurrency(financeSummary.totalIncome))}</p>
             </div>
             <div className="finance-flow-card finance-expense-card">
               <p className="text-sm text-gray-600">{pick('Pengeluaran', 'Expenses')}</p>
-              <p className="text-xl font-bold text-red-600">-{formatCurrency(financeSummary.totalExpense)}</p>
+              <p className="text-xl font-bold text-red-600">{financialValuesHidden ? '' : '-'}{privateAmount(formatCurrency(financeSummary.totalExpense))}</p>
             </div>
           </div>
         </div>
@@ -700,12 +706,12 @@ export default function Expenses() {
             const Icon = account.source === 'bank' ? Landmark : Banknote;
             return <button key={account.source} type="button" onClick={() => openAccountDialog(account.source)} className="text-left min-w-0 rounded-xl border border-gray-200 p-4 hover:border-blue-300 hover:bg-blue-50/30 transition-colors">
               <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 text-sm text-gray-600"><Icon className="w-4 h-4" />{account.name}</span><Pencil className="w-4 h-4 text-gray-400" /></div>
-              <p className={`mt-3 text-xl font-semibold tabular-nums ${account.balance < 0 ? 'text-red-600' : 'text-gray-900'}`}>{formatCurrency(account.balance)}</p>
-              <p className="text-xs text-gray-500 mt-1">{pick('Saldo awal', 'Opening balance')} {formatCurrency(account.openingBalance)}</p>
+              <p className={`mt-3 text-xl font-semibold tabular-nums ${account.balance < 0 ? 'text-red-600' : 'text-gray-900'}`}>{privateAmount(formatCurrency(account.balance))}</p>
+              <p className="text-xs text-gray-500 mt-1">{pick('Saldo awal', 'Opening balance')} {privateAmount(formatCurrency(account.openingBalance))}</p>
             </button>;
           })}
         </div>
-        {fundTransfers.length > 0 && <div className="mt-4 pt-4 border-t border-gray-200"><p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Transfer terbaru</p>{fundTransfers.slice(0, 3).map((transfer) => <div key={transfer.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 text-sm"><span className="min-w-0 text-gray-600">{fundSourceLabels[transfer.fromSource]} → {fundSourceLabels[transfer.toSource]} · {new Date(`${transfer.date}T00:00:00`).toLocaleDateString('id-ID')}</span><div className="flex items-center justify-between sm:justify-end gap-2 shrink-0"><span className="font-medium tabular-nums">{formatCurrency(transfer.amount)}</span><button aria-label="Hapus transfer" onClick={() => void handleDeleteTransfer(transfer.id)} className="p-1.5 text-red-500 rounded-md hover:bg-red-50"><Trash2 className="w-4 h-4" /></button></div></div>)}</div>}
+        {fundTransfers.length > 0 && <div className="mt-4 pt-4 border-t border-gray-200"><p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Transfer terbaru</p>{fundTransfers.slice(0, 3).map((transfer) => <div key={transfer.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 text-sm"><span className="min-w-0 text-gray-600">{fundSourceLabels[transfer.fromSource]} → {fundSourceLabels[transfer.toSource]} · {new Date(`${transfer.date}T00:00:00`).toLocaleDateString('id-ID')}</span><div className="flex items-center justify-between sm:justify-end gap-2 shrink-0"><span className="font-medium tabular-nums">{privateAmount(formatCurrency(transfer.amount))}</span><button aria-label="Hapus transfer" onClick={() => void handleDeleteTransfer(transfer.id)} className="p-1.5 text-red-500 rounded-md hover:bg-red-50"><Trash2 className="w-4 h-4" /></button></div></div>)}</div>}
       </section>
 
       {/* Budget */}
@@ -757,23 +763,23 @@ export default function Expenses() {
                     <div className="flex items-end justify-between gap-3 mb-2">
                       <div>
                         <p className="text-xs text-gray-500">{pick('Terpakai', 'Used')}</p>
-                        <p className="font-semibold text-gray-900">{formatCurrency(budget.spent)}</p>
+                        <p className="font-semibold text-gray-900">{privateAmount(formatCurrency(budget.spent))}</p>
                       </div>
-                      <p className="text-sm text-gray-500">{pick('dari', 'of')} {formatCurrency(budget.amount)}</p>
+                      <p className="text-sm text-gray-500">{pick('dari', 'of')} {privateAmount(formatCurrency(budget.amount))}</p>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
                       <div
                         className={`h-2 rounded-full ${isOverBudget ? 'bg-red-500' : budget.percentage >= 80 ? 'bg-amber-500' : 'bg-blue-500'}`}
-                        style={{ width: `${Math.min(budget.percentage, 100)}%` }}
+                        style={{ width: financialValuesHidden ? '0%' : `${Math.min(budget.percentage, 100)}%` }}
                       />
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-xs">
                     <span className={isOverBudget ? 'text-red-600 font-medium' : 'text-gray-500'}>
-                      {isOverBudget ? pick(`Melebihi ${formatCurrency(Math.abs(budget.remaining))}`, `Over by ${formatCurrency(Math.abs(budget.remaining))}`) : pick(`Sisa ${formatCurrency(budget.remaining)}`, `${formatCurrency(budget.remaining)} remaining`)}
+                      {isOverBudget ? pick(`Melebihi ${privateAmount(formatCurrency(Math.abs(budget.remaining)))}`, `Over by ${privateAmount(formatCurrency(Math.abs(budget.remaining)))}`) : pick(`Sisa ${privateAmount(formatCurrency(budget.remaining))}`, `${privateAmount(formatCurrency(budget.remaining))} remaining`)}
                     </span>
                     <span className={isOverBudget ? 'text-red-600 font-medium' : 'text-gray-500'}>
-                      {Math.round(budget.percentage)}%
+                      {privatePercentage(`${Math.round(budget.percentage)}%`)}
                       {isOverBudget && <AlertTriangle className="inline-block w-3.5 h-3.5 ml-1" />}
                     </span>
                   </div>
@@ -1201,7 +1207,7 @@ export default function Expenses() {
 
                 <div className="finance-history-amount">
                   <p className={`font-semibold ${expense.transactionType === 'income' ? 'text-green-600' : 'text-red-600'}`} style={{ whiteSpace: 'nowrap' }}>
-                    {expense.transactionType === 'income' ? '+' : '-'}{formatCurrency(expense.amount)}
+                    {financialValuesHidden ? '' : expense.transactionType === 'income' ? '+' : '-'}{privateAmount(formatCurrency(expense.amount))}
                   </p>
 
                   {expense.hasReceipt && (
