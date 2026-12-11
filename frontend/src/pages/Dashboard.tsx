@@ -115,10 +115,12 @@ export default function Dashboard() {
     const totalIncome = monthlyExpenses
       .filter((e) => e.transactionType === 'income')
       .reduce((sum, e) => sum + e.amount, 0)
-    const stockPortfolioValue = (holdings ?? []).reduce((sum, h) => sum + (h.marketValue ?? 0), 0)
-    const stockTotalCost = (holdings ?? []).reduce((sum, h) => sum + (h.costBasis ?? 0), 0)
-    const otherPortfolioValue = investmentAssets.reduce((sum, asset) => sum + Number(asset.market_value || 0), 0)
-    const otherTotalCost = investmentAssets.reduce((sum, asset) => sum + Number(asset.cost_basis || 0), 0)
+    const activeHoldings = (holdings ?? []).filter((holding) => Number(holding.marketValue) > 0)
+    const activeInvestmentAssets = investmentAssets.filter((asset) => Number(asset.market_value) > 0)
+    const stockPortfolioValue = activeHoldings.reduce((sum, h) => sum + (h.marketValue ?? 0), 0)
+    const stockTotalCost = activeHoldings.reduce((sum, h) => sum + (h.costBasis ?? 0), 0)
+    const otherPortfolioValue = activeInvestmentAssets.reduce((sum, asset) => sum + Number(asset.market_value || 0), 0)
+    const otherTotalCost = activeInvestmentAssets.reduce((sum, asset) => sum + Number(asset.cost_basis || 0), 0)
     const portfolioValue = stockPortfolioValue + otherPortfolioValue
     const totalCost = stockTotalCost + otherTotalCost
     const unrealizedPL = portfolioValue - totalCost

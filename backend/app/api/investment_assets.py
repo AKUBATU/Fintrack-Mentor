@@ -39,6 +39,8 @@ def list_assets(db: Session = Depends(get_db), user=Depends(get_current_user)):
 
 @router.post("", response_model=InvestmentAssetOut)
 def create_asset(payload: InvestmentAssetCreate, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    if payload.average_price <= 0 or payload.current_price <= 0:
+        raise HTTPException(422, "Harga beli dan harga saat ini harus lebih dari 0")
     asset = InvestmentAsset(user_id=user.id, **payload.model_dump())
     db.add(asset)
     db.commit()
@@ -51,6 +53,10 @@ def update_asset(asset_id: int, payload: InvestmentAssetUpdate, db: Session = De
     asset = db.query(InvestmentAsset).filter(InvestmentAsset.id == asset_id, InvestmentAsset.user_id == user.id).first()
     if not asset:
         raise HTTPException(404, "Investment asset not found")
+    if payload.average_price is not None and payload.average_price <= 0:
+        raise HTTPException(422, "Harga beli harus lebih dari 0")
+    if payload.current_price is not None and payload.current_price <= 0:
+        raise HTTPException(422, "Harga saat ini harus lebih dari 0")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(asset, field, value)
     db.commit()
@@ -96,8 +102,9 @@ def stock_position_values(db: Session, user_id: int) -> list[tuple[float, float]
 @router.get("/health/summary", response_model=PortfolioHealthOut)
 def portfolio_health(db: Session = Depends(get_db), user=Depends(get_current_user)):
     assets = db.query(InvestmentAsset).filter(InvestmentAsset.user_id == user.id).all()
-    values = [(asset.asset_type, asset.quantity * asset.current_price * asset.exchange_rate_to_idr) for asset in assets]
-    costs = [asset.quantity * asset.average_price * asset.exchange_rate_to_idr for asset in assets]
+    priced_assets = [asset for asset in assets if asset.quantity * asset.current_price * asset.exchange_rate_to_idr > 0]
+    values = [(asset.asset_type, asset.quantity * asset.current_price * asset.exchange_rate_to_idr) for asset in priced_assets]
+    costs = [asset.quantity * asset.average_price * asset.exchange_rate_to_idr for asset in priced_assets]
     stock_positions = stock_position_values(db, user.id)
     values.extend(("stock", value) for value, _cost in stock_positions)
     costs.extend(cost for _value, cost in stock_positions)

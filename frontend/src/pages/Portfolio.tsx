@@ -115,7 +115,7 @@ export default function Portfolio() {
   });
   const portfolioInvestmentAssets = investmentAssets.filter((asset: any) => {
     const marketValue = Number(asset?.market_value);
-    return Number.isFinite(marketValue) && marketValue !== 0;
+    return Number.isFinite(marketValue) && marketValue > 0;
   });
   const portfolioAssetCount = portfolioHoldings.length + portfolioInvestmentAssets.length;
   let previewHoldingCount = Math.min(portfolioHoldings.length, portfolioInvestmentAssets.length > 0 ? 3 : 6);
@@ -248,10 +248,10 @@ export default function Portfolio() {
   // Portfolio metrics (tetap layout sama)
   // ======================
   const portfolioMetrics = useMemo(() => {
-    const stockValue = holdings.reduce((sum: number, h: any) => sum + (num(h?.marketValue) || 0), 0);
-    const stockCost = holdings.reduce((sum: number, h: any) => sum + (num(h?.costBasis) || 0), 0);
-    const otherValue = investmentAssets.reduce((sum: number, asset: any) => sum + (num(asset?.market_value) || 0), 0);
-    const otherCost = investmentAssets.reduce((sum: number, asset: any) => sum + (num(asset?.cost_basis) || 0), 0);
+    const stockValue = portfolioHoldings.reduce((sum: number, h: any) => sum + (num(h?.marketValue) || 0), 0);
+    const stockCost = portfolioHoldings.reduce((sum: number, h: any) => sum + (num(h?.costBasis) || 0), 0);
+    const otherValue = portfolioInvestmentAssets.reduce((sum: number, asset: any) => sum + (num(asset?.market_value) || 0), 0);
+    const otherCost = portfolioInvestmentAssets.reduce((sum: number, asset: any) => sum + (num(asset?.cost_basis) || 0), 0);
     const totalValue = stockValue + otherValue;
     const totalCost = stockCost + otherCost;
 
@@ -300,7 +300,7 @@ export default function Portfolio() {
       totalDividends,
       drawdown
     };
-  }, [holdings, investmentAssets, dividends, stockTransactions]);
+  }, [portfolioHoldings, portfolioInvestmentAssets, dividends, stockTransactions]);
 
   const transactionHistory = useMemo(
     () => [...stockTransactions].sort((a: any, b: any) =>
@@ -486,7 +486,8 @@ export default function Portfolio() {
     };
     const numbersAreValid = [payload.quantity, payload.average_price, payload.current_price, payload.exchange_rate_to_idr]
       .every(Number.isFinite);
-    if (!payload.name || !payload.currency || !numbersAreValid || payload.quantity <= 0 || payload.average_price < 0 || payload.current_price < 0 || payload.exchange_rate_to_idr <= 0) {
+    const requiredAmountsArePresent = assetForm.average_price.trim() !== '' && assetForm.current_price.trim() !== '';
+    if (!payload.name || !payload.currency || !requiredAmountsArePresent || !numbersAreValid || payload.quantity <= 0 || payload.average_price <= 0 || payload.current_price <= 0 || payload.exchange_rate_to_idr <= 0) {
       return toast.error('Lengkapi nama, jumlah, harga, mata uang, dan kurs dengan benar');
     }
     try {
