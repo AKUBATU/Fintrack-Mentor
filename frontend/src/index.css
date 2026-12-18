@@ -2799,6 +2799,11 @@ html.dark { color-scheme: dark; background: #080d18; }
 .dashboard-monthly-wrap-prompt { display: flex; align-items: center; gap: .875rem; padding: 1rem 1.125rem; border: 1px solid #bfdbfe; border-radius: .875rem; background: #eff6ff; }
 .dashboard-monthly-wrap-mark { display: flex; width: 2.5rem; height: 2.5rem; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: .75rem; color: #1d4ed8; background: #dbeafe; }
 .dashboard-monthly-wrap-prompt > button { flex: 0 0 auto; padding: .625rem .875rem; border-radius: .625rem; color: white; background: #2563eb; font-size: .875rem; font-weight: 600; }
+.dashboard-annual-wrapped-prompt { display: flex; align-items: center; gap: .875rem; padding: 1rem 1.125rem; border: 1px solid #ddd6fe; border-radius: .875rem; background: #f5f3ff; }
+.dashboard-annual-wrapped-mark { display: flex; width: 2.5rem; height: 2.5rem; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: .75rem; color: #6d28d9; background: #ede9fe; }
+.dashboard-annual-wrapped-actions { display: flex; flex: 0 0 auto; align-items: center; gap: .5rem; }
+.dashboard-annual-wrapped-actions select { min-height: 2.5rem; padding: .5rem 2rem .5rem .7rem; border: 1px solid #ddd6fe; border-radius: .625rem; color: #5b21b6; background: white; font-size: .82rem; font-weight: 600; }
+.dashboard-annual-wrapped-actions button { min-height: 2.5rem; padding: .55rem .875rem; border-radius: .625rem; color: white; background: #6d28d9; font-size: .875rem; font-weight: 600; }
 .monthly-wrap-overlay { background: rgba(15, 23, 42, .54); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); overscroll-behavior: none; }
 .monthly-wrap-modal { position: relative; display: flex; width: min(100%, 31rem); min-height: 36rem; max-height: min(44rem, calc(100dvh - 2rem)); flex-direction: column; overflow: hidden; border: 1px solid rgba(148, 163, 184, .35); border-radius: 1.25rem; background: #fff; box-shadow: 0 24px 70px rgba(15, 23, 42, .28); }
 .monthly-wrap-progress { display: flex; gap: .35rem; padding: 1rem 3.75rem 0 1.25rem; }
@@ -2837,23 +2842,49 @@ html.dark { color-scheme: dark; background: #080d18; }
 .monthly-wrap-nav button:disabled { opacity: .35; }
 .monthly-wrap-nav > span { color: #94a3b8; font-size: .75rem; font-variant-numeric: tabular-nums; }
 .monthly-wrap-tone-blue { color: #2563eb; } .monthly-wrap-tone-green { color: #16a34a; } .monthly-wrap-tone-red { color: #dc2626; } .monthly-wrap-tone-amber { color: #d97706; } .monthly-wrap-tone-violet { color: #7c3aed; }
+.annual-wrapped-modal { width: min(100%, 34rem); }
+.annual-wrapped-modal .monthly-wrap-body { overflow-y: auto; overscroll-behavior: contain; }
+.annual-wrapped-note { display: block; margin-top: .8rem; color: #94a3b8; font-size: .72rem; }
+.annual-wrapped-footnote { margin-top: .8rem; color: #94a3b8; font-size: .7rem; line-height: 1.45; }
+.annual-wrapped-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); height: 9rem; align-items: end; gap: .35rem; margin-top: 1.75rem; padding-top: 1rem; border-bottom: 1px solid #e2e8f0; }
+.annual-wrapped-months > div { display: flex; height: 100%; min-width: 0; flex-direction: column; justify-content: flex-end; align-items: center; gap: .4rem; }
+.annual-wrapped-months span { width: 100%; max-width: 1.35rem; min-height: .15rem; border-radius: .3rem .3rem 0 0; background: currentColor; opacity: .78; }
+.annual-wrapped-months small { color: #94a3b8; font-size: .58rem; text-transform: uppercase; }
+.annual-wrapped-conclusion { display: grid; gap: .75rem; margin-top: 1.5rem; }
+.annual-wrapped-conclusion > p { color: #334155; font-size: 1.05rem; line-height: 1.65; }
+.annual-wrapped-conclusion > span { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem .9rem; border: 1px solid #e2e8f0; border-radius: .7rem; color: #64748b; background: #f8fafc; font-size: .82rem; }
+.annual-wrapped-conclusion > span b { color: #0f172a; }
+.annual-wrapped-conclusion > small { color: #94a3b8; font-size: .7rem; line-height: 1.5; }
 @keyframes monthly-wrap-enter { from { opacity: 0; transform: translateY(.4rem); } to { opacity: 1; transform: translateY(0); } }
 .dark .dashboard-monthly-wrap-prompt { border-color: #1e3a5f; background: #10203a; }
 .dark .dashboard-monthly-wrap-mark { color: #93c5fd; background: #172f52; }
+.dark .dashboard-annual-wrapped-prompt { border-color: #4c1d95; background: #21163a; }
+.dark .dashboard-annual-wrapped-mark { color: #c4b5fd; background: #352060; }
+.dark .dashboard-annual-wrapped-actions select { border-color: #4c1d95; color: #ddd6fe; background: #111827; }
 .dark .monthly-wrap-modal { border-color: #334155; background: #111827; }
 .dark .monthly-wrap-progress span { background: #334155; } .dark .monthly-wrap-progress span.is-active { background: currentColor; }
 .dark .monthly-wrap-close { color: #94a3b8; } .dark .monthly-wrap-close:hover { background: #1e293b; }
 .dark .monthly-wrap-body h2, .dark .monthly-wrap-intro strong, .dark .monthly-wrap-facts strong, .dark .monthly-wrap-budget > strong { color: #f8fafc; }
 .dark .monthly-wrap-intro, .dark .monthly-wrap-finish, .dark .monthly-wrap-budget > p { color: #a9b7ca; }
 .dark .monthly-wrap-metrics > div, .dark .monthly-wrap-facts > div, .dark .monthly-wrap-budget span { border-color: #334155; background: #0f172a; }
+.dark .annual-wrapped-months { border-color: #334155; }
+.dark .annual-wrapped-conclusion > p { color: #dbe5f0; }
+.dark .annual-wrapped-conclusion > span { border-color: #334155; color: #a9b7ca; background: #0f172a; }
+.dark .annual-wrapped-conclusion > span b { color: #f8fafc; }
 .dark .monthly-wrap-nav { border-color: #334155; } .dark .monthly-wrap-nav button { color: #dbe5f0; background: #1e293b; } .dark .monthly-wrap-nav button:last-child { color: white; background: #2563eb; }
 
 @media (max-width: 767px) {
   .dashboard-monthly-wrap-prompt { align-items: flex-start; flex-wrap: wrap; }
   .dashboard-monthly-wrap-prompt > button { width: 100%; }
+  .dashboard-annual-wrapped-prompt { align-items: flex-start; flex-wrap: wrap; }
+  .dashboard-annual-wrapped-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); width: 100%; }
+  .dashboard-annual-wrapped-actions:has(button:only-child) { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-annual-wrapped-actions select, .dashboard-annual-wrapped-actions button { width: 100%; }
   .monthly-wrap-modal { min-height: min(39rem, 100dvh); max-height: 100dvh; border-width: 1px 0 0; border-radius: 1.25rem 1.25rem 0 0; }
   .monthly-wrap-body { padding: 1.5rem 1.25rem 1rem; }
   .monthly-wrap-nav { padding-inline: 1rem; }
+  .annual-wrapped-months { gap: .22rem; }
+  .annual-wrapped-months small { font-size: .5rem; }
 }
 @media (prefers-reduced-motion: reduce) { .monthly-wrap-body { animation: none; } }
 

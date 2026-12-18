@@ -19,6 +19,7 @@ import { Link } from 'react-router-dom'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useAuth } from '../contexts/AuthContext'
 import MonthlyWrap from '../components/MonthlyWrap'
+import AnnualWrapped from '../components/AnnualWrapped'
 import FinancialReportPreview from '../components/FinancialReportPreview'
 import { downloadTransactionsCsv } from '../utils/exportTransactionsCsv'
 import { useModalFocusTrap } from '../utils/useModalFocusTrap'
@@ -56,9 +57,15 @@ export default function Dashboard() {
   const { accountDataLoading, expenses, holdings, budgets, investmentAssets, userProfile, stockTransactions, dividends, fundAccounts } = useData()
   const portfolioLoading = accountDataLoading
   const currentMonth = getLocalDateValue().slice(0, 7)
+  const currentDateValue = getLocalDateValue()
+  const currentYear = Number(currentDateValue.slice(0, 4))
+  const preferredWrappedYear = new Date().getMonth() === 0 ? currentYear - 1 : currentYear
   const [selectedMonth, setSelectedMonth] = useState(currentMonth)
   const [showMonthlyWrap, setShowMonthlyWrap] = useState(false)
   const [showPreviousReport, setShowPreviousReport] = useState(false)
+  const [showAnnualWrapped, setShowAnnualWrapped] = useState(false)
+  const [showAnnualReport, setShowAnnualReport] = useState(false)
+  const [wrappedYear, setWrappedYear] = useState(preferredWrappedYear)
   const previousMonthDate = useMemo(() => {
     const date = new Date()
     date.setDate(1)
@@ -72,22 +79,60 @@ export default function Dashboard() {
     || stockTransactions.some((item) => item.date.startsWith(previousMonth))
     || dividends.some((item) => item.paymentDate.startsWith(previousMonth)), [dividends, expenses, previousMonth, stockTransactions])
   const fundSourceLabels = useMemo(() => ({ all: pick('Semua saldo', 'All balances'), ...Object.fromEntries(fundAccounts.map((account) => [account.source, account.name])) }), [fundAccounts, pick])
-  useModalFocusTrap(showMonthlyWrap || showPreviousReport, '.monthly-wrap-overlay, .financial-report-overlay')
+  const wrappedYears = useMemo(() => {
+    const counts = new Map<number, number>()
+    const add = (value: string) => {
+      const year = Number(value.slice(0, 4))
+      if (Number.isFinite(year)) counts.set(year, (counts.get(year) || 0) + 1)
+    }
+    expenses.forEach((item) => add(item.date))
+    stockTransactions.forEach((item) => add(item.date))
+    dividends.forEach((item) => add(item.paymentDate))
+    return Array.from(counts.entries()).filter(([, count]) => count >= 5).map(([year]) => year).sort((a, b) => b - a)
+  }, [dividends, expenses, stockTransactions])
+  const wrappedYearHasData = wrappedYears.includes(wrappedYear)
+  const wrappedIsYearToDate = wrappedYear === currentYear
+  const wrappedReportEnd = wrappedIsYearToDate ? currentDateValue : `${wrappedYear}-12-31`
+  useModalFocusTrap(showMonthlyWrap || showPreviousReport || showAnnualWrapped || showAnnualReport, '.monthly-wrap-overlay, .financial-report-overlay')
 
   useEffect(() => {
-    if (accountDataLoading || !user || !previousMonthHasData) return
+    if (!wrappedYears.length || wrappedYears.includes(wrappedYear)) return
+    setWrappedYear(wrappedYears.includes(preferredWrappedYear) ? preferredWrappedYear : wrappedYears[0])
+  }, [preferredWrappedYear, wrappedYear, wrappedYears])
+
+  useEffect(() => {
+    if (accountDataLoading || !user || new Date().getMonth() !== 0 || !wrappedYears.includes(currentYear - 1)) return
+    const autoYear = currentYear - 1
+    const key = `fintrack-annual-wrapped-seen:${user.id}:${autoYear}:full`
+    try {
+      if (!localStorage.getItem(key)) {
+        setWrappedYear(autoYear)
+        setShowAnnualWrapped(true)
+      }
+    } catch {
+      setWrappedYear(autoYear)
+      setShowAnnualWrapped(true)
+    }
+  }, [accountDataLoading, currentYear, user, wrappedYears])
+
+  useEffect(() => {
+    if (accountDataLoading || !user || !previousMonthHasData || new Date().getMonth() === 0) return
     const key = `fintrack-monthly-wrap-seen:${user.id}:${previousMonth}`
     try { if (!localStorage.getItem(key)) setShowMonthlyWrap(true) } catch { setShowMonthlyWrap(true) }
   }, [accountDataLoading, previousMonth, previousMonthHasData, user])
 
   useEffect(() => {
-    if (!showPreviousReport) return
+    if (!showPreviousReport && !showAnnualReport) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setShowPreviousReport(false) }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setShowPreviousReport(false)
+      setShowAnnualReport(false)
+    }
     window.addEventListener('keydown', closeOnEscape)
     return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', closeOnEscape) }
-  }, [showPreviousReport])
+  }, [showAnnualReport, showPreviousReport])
 
   const closeMonthlyWrap = () => {
     if (user) try { localStorage.setItem(`fintrack-monthly-wrap-seen:${user.id}:${previousMonth}`, '1') } catch { /* Continue without persistence. */ }
@@ -97,6 +142,15 @@ export default function Dashboard() {
   const openPreviousReport = () => {
     closeMonthlyWrap()
     setShowPreviousReport(true)
+  }
+  const closeAnnualWrapped = () => {
+    if (user) try { localStorage.setItem(`fintrack-annual-wrapped-seen:${user.id}:${wrappedYear}:${wrappedIsYearToDate ? 'ytd' : 'full'}`, '1') } catch { /* Continue without persistence. */ }
+    setShowAnnualWrapped(false)
+  }
+
+  const openAnnualReport = () => {
+    closeAnnualWrapped()
+    setShowAnnualReport(true)
   }
   const selectedMonthLabel = new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString(locale, {
     month: 'long',
@@ -216,6 +270,15 @@ export default function Dashboard() {
         <div className="dashboard-monthly-wrap-mark"><Sparkles className="h-5 w-5" /></div>
         <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-900">{pick(`Monthly Wrap ${previousMonthLabel} sudah siap`, `Your ${previousMonthLabel} Monthly Wrap is ready`)}</p><p className="mt-0.5 text-sm text-gray-500">{pick('Lihat kembali pemasukan, pengeluaran, budget, dan aktivitas investasimu.', 'Look back at your income, expenses, budgets, and investment activity.')}</p></div>
         <button type="button" onClick={() => setShowMonthlyWrap(true)}>{pick('Lihat rangkuman', 'View wrap')}</button>
+      </section>}
+
+      {wrappedYearHasData && <section className="dashboard-annual-wrapped-prompt">
+        <div className="dashboard-annual-wrapped-mark"><Sparkles className="h-5 w-5" /></div>
+        <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-900">FinTrack Wrapped {wrappedYear}</p><p className="mt-0.5 text-sm text-gray-500">{wrappedIsYearToDate ? pick('Lihat perjalanan finansialmu sejauh tahun ini.', 'See your financial journey so far this year.') : pick('Pemasukan, pengeluaran, budget, dan investasi dalam satu cerita.', 'Income, spending, budgets, and investments in one story.')}</p></div>
+        <div className="dashboard-annual-wrapped-actions">
+          {wrappedYears.length > 1 && <select value={wrappedYear} onChange={(event) => setWrappedYear(Number(event.target.value))} aria-label={pick('Pilih tahun Wrapped', 'Choose Wrapped year')}>{wrappedYears.map((year) => <option key={year} value={year}>{year}</option>)}</select>}
+          <button type="button" onClick={() => setShowAnnualWrapped(true)}>{pick('Buka Wrapped', 'Open Wrapped')}</button>
+        </div>
       </section>}
 
       {/* Stats Cards */}
@@ -399,6 +462,8 @@ export default function Dashboard() {
 
       {showMonthlyWrap && <MonthlyWrap monthKey={previousMonth} userName={user?.name} expenses={expenses} budgets={budgets} stockTransactions={stockTransactions} dividends={dividends} onClose={closeMonthlyWrap} onOpenReport={openPreviousReport} />}
       {showPreviousReport && <FinancialReportPreview allTransactions={expenses} budgets={budgets} initialDate={previousMonthEnd} fundSourceLabels={fundSourceLabels} onClose={() => setShowPreviousReport(false)} onDownloadCsv={(transactions, periodKey) => downloadTransactionsCsv(transactions, periodKey, fundSourceLabels)} />}
+      {showAnnualWrapped && <AnnualWrapped year={wrappedYear} isYearToDate={wrappedIsYearToDate} userName={user?.name} expenses={expenses} budgets={budgets} stockTransactions={stockTransactions} dividends={dividends} holdings={holdings} investmentAssets={investmentAssets} fundSourceLabels={fundSourceLabels} onClose={closeAnnualWrapped} onOpenReport={openAnnualReport} />}
+      {showAnnualReport && <FinancialReportPreview allTransactions={expenses} budgets={budgets} initialDate={wrappedReportEnd} initialPeriod="yearly" fundSourceLabels={fundSourceLabels} onClose={() => setShowAnnualReport(false)} onDownloadCsv={(transactions, periodKey) => downloadTransactionsCsv(transactions, periodKey, fundSourceLabels)} />}
     </div>
   )
 }

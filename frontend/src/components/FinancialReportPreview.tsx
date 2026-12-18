@@ -11,6 +11,7 @@ interface FinancialReportPreviewProps {
   fundSourceLabels: Record<string, string>;
   onClose: () => void;
   onDownloadCsv: (transactions: ExpenseTransaction[], periodKey: string) => void;
+  initialPeriod?: ReportPeriod;
 }
 
 type ReportPeriod = 'daily' | 'monthly' | 'range' | 'yearly' | 'all';
@@ -50,11 +51,12 @@ export default function FinancialReportPreview({
   fundSourceLabels,
   onClose,
   onDownloadCsv,
+  initialPeriod = 'monthly',
 }: FinancialReportPreviewProps) {
   const { language, locale, t } = useLanguage();
   const isEnglish = language === 'en';
   const initialMonth = initialDate.slice(0, 7);
-  const [period, setPeriod] = useState<ReportPeriod>('monthly');
+  const [period, setPeriod] = useState<ReportPeriod>(initialPeriod);
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [selectedYear, setSelectedYear] = useState(initialDate.slice(0, 4));
