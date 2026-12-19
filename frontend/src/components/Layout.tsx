@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   X,
+  CirclePlus,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useEffect, useState } from 'react';
@@ -48,6 +49,13 @@ export default function Layout() {
   ];
 
   const isActive = (path: string) => location.pathname === path;
+  const mobileNavigation = [
+    navigation[0],
+    navigation[1],
+    { name: t('nav.addTransaction'), href: '/expenses?add=1', icon: CirclePlus, action: true },
+    navigation[2],
+    navigation[3],
+  ];
 
   return (
     <div className="app-shell min-h-screen bg-gray-50">
@@ -165,6 +173,24 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+
+      <nav className="app-mobile-navigation" aria-label={t('layout.mobileNavigation')}>
+        {mobileNavigation.map((item) => {
+          const Icon = item.icon;
+          const active = !('action' in item) && isActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              to={item.href}
+              className={`app-mobile-nav-link ${active ? 'is-active' : ''} ${'action' in item ? 'is-action' : ''}`}
+              aria-current={active ? 'page' : undefined}
+            >
+              <Icon aria-hidden="true" />
+              <span>{item.name}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

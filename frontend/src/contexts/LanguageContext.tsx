@@ -6,9 +6,9 @@ type Variables = Record<string, string | number>;
 const STORAGE_KEY = 'fintrack_language_preference';
 
 const id: Record<string, string> = {
-  'nav.dashboard': 'Dashboard', 'nav.finance': 'Keuangan', 'nav.portfolio': 'Portofolio', 'nav.chat': 'Chat Mentor', 'nav.profile': 'Profil', 'nav.about': 'Tentang',
+  'nav.dashboard': 'Dashboard', 'nav.finance': 'Keuangan', 'nav.portfolio': 'Portofolio', 'nav.chat': 'Chat Mentor', 'nav.profile': 'Profil', 'nav.about': 'Tentang', 'nav.addTransaction': 'Tambah',
   'common.logout': 'Logout', 'common.loading': 'Memuat…', 'common.save': 'Simpan', 'common.cancel': 'Batal', 'common.edit': 'Edit', 'common.delete': 'Hapus', 'common.export': 'Export', 'common.close': 'Tutup',
-  'layout.tagline': 'Personal wealth manager', 'layout.subtitle': 'Kelola finansial Anda dengan lebih terarah', 'layout.openMenu': 'Buka menu navigasi', 'layout.closeMenu': 'Tutup menu navigasi',
+  'layout.tagline': 'Personal wealth manager', 'layout.subtitle': 'Kelola finansial Anda dengan lebih terarah', 'layout.openMenu': 'Buka menu navigasi', 'layout.closeMenu': 'Tutup menu navigasi', 'layout.mobileNavigation': 'Navigasi utama',
   'language.label': 'Bahasa', 'language.auto': 'Mengikuti perangkat sampai Anda memilih secara manual.', 'language.indonesian': 'Bahasa Indonesia', 'language.english': 'English',
   'auth.email': 'Email', 'auth.password': 'Password', 'auth.showPassword': 'Tampilkan password', 'auth.hidePassword': 'Sembunyikan password', 'auth.processing': 'Memproses…',
   'login.subtitle': 'Lanjutkan mengelola keuangan Anda', 'login.submit': 'Masuk', 'login.forgot': 'Lupa password?', 'login.noAccount': 'Belum punya akun?', 'login.register': 'Daftar di sini', 'login.resend': 'Belum menerima email verifikasi?', 'login.resending': 'Mengirim ulang…', 'login.enterEmail': 'Masukkan email terlebih dahulu', 'login.verificationFailed': 'Email verifikasi gagal dikirim ulang', 'login.loading': 'Sedang masuk ke akun…',
@@ -26,9 +26,9 @@ const id: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
-  'nav.dashboard': 'Dashboard', 'nav.finance': 'Finance', 'nav.portfolio': 'Portfolio', 'nav.chat': 'Mentor Chat', 'nav.profile': 'Profile', 'nav.about': 'About',
+  'nav.dashboard': 'Dashboard', 'nav.finance': 'Finance', 'nav.portfolio': 'Portfolio', 'nav.chat': 'Mentor Chat', 'nav.profile': 'Profile', 'nav.about': 'About', 'nav.addTransaction': 'Add',
   'common.logout': 'Log out', 'common.loading': 'Loading…', 'common.save': 'Save', 'common.cancel': 'Cancel', 'common.edit': 'Edit', 'common.delete': 'Delete', 'common.export': 'Export', 'common.close': 'Close',
-  'layout.tagline': 'Personal wealth manager', 'layout.subtitle': 'Manage your finances with greater clarity', 'layout.openMenu': 'Open navigation menu', 'layout.closeMenu': 'Close navigation menu',
+  'layout.tagline': 'Personal wealth manager', 'layout.subtitle': 'Manage your finances with greater clarity', 'layout.openMenu': 'Open navigation menu', 'layout.closeMenu': 'Close navigation menu', 'layout.mobileNavigation': 'Primary navigation',
   'language.label': 'Language', 'language.auto': 'Follows your device until you choose manually.', 'language.indonesian': 'Bahasa Indonesia', 'language.english': 'English',
   'auth.email': 'Email', 'auth.password': 'Password', 'auth.showPassword': 'Show password', 'auth.hidePassword': 'Hide password', 'auth.processing': 'Processing…',
   'login.subtitle': 'Continue managing your finances', 'login.submit': 'Log in', 'login.forgot': 'Forgot password?', 'login.noAccount': "Don't have an account?", 'login.register': 'Register here', 'login.resend': "Didn't receive a verification email?", 'login.resending': 'Resending…', 'login.enterEmail': 'Enter your email first', 'login.verificationFailed': 'Failed to resend verification email', 'login.loading': 'Signing in…',

@@ -11,6 +11,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { downloadTransactionsCsv } from '../utils/exportTransactionsCsv';
 import FinancialPrivacyToggle from '../components/FinancialPrivacyToggle';
 import { useFinancialPrivacy } from '../contexts/FinancialPrivacyContext';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 type AutoPred = { category: string; confidence: number } | null;
 
@@ -48,6 +49,8 @@ const presetSubcategories: Record<string, string[]> = {
 };
 
 export default function Expenses() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { locale, t, pick } = useLanguage();
   const { hidden: financialValuesHidden, amount: privateAmount, percentage: privatePercentage } = useFinancialPrivacy();
   const {
@@ -110,6 +113,16 @@ export default function Expenses() {
   const [transferForm, setTransferForm] = useState({ fromSource: 'bank', toSource: 'cash', amount: '', date: getLocalDateValue(), notes: '' });
   const anyFinanceDialogOpen = showAddExpense || Boolean(editingExpense) || showAddBudget || Boolean(selectedReceipt) || Boolean(accountDialog) || transferDialog || showReportPreview || showSubcategoryManager;
   useModalFocusTrap(anyFinanceDialogOpen, '.finance-transaction-overlay, .fixed[role="dialog"]');
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('add') !== '1') return;
+    setEditingExpense(null);
+    setAutoPred(null);
+    setEntryMode('manual');
+    setShowAddExpense(true);
+    navigate('/expenses', { replace: true });
+  }, [location.search, navigate]);
 
   useEffect(() => {
     if (!anyFinanceDialogOpen) return;

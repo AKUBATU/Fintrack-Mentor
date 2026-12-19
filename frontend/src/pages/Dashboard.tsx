@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useData } from '../contexts/DataContext'
-import { TrendingUp, TrendingDown, Wallet, PieChart, DollarSign, AlertCircle, CalendarDays, Sparkles } from 'lucide-react'
+import { TrendingUp, TrendingDown, Wallet, PieChart, AlertCircle, CalendarDays, Sparkles, Plus, ArrowRight } from 'lucide-react'
 import {
   BarChart,
   Bar,
@@ -241,6 +241,9 @@ export default function Dashboard() {
   }, [monthlyExpenses, pick])
 
   const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899']
+  const activeHoldings = useMemo(() => (holdings ?? []).filter((holding) => Number(holding.marketValue) > 0), [holdings])
+  const activeOtherAssets = useMemo(() => investmentAssets.filter((asset) => Number(asset.market_value) > 0), [investmentAssets])
+  const activeAssetCount = activeHoldings.length + activeOtherAssets.length
 
   return (
     <div className="space-y-6">
@@ -251,38 +254,27 @@ export default function Dashboard() {
         </section>
       )}
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+      <div className="dashboard-header flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t('dashboard.title')}</h1>
           <p className="text-gray-600">{t('dashboard.subtitle')}</p>
         </div>
-        <div className="dashboard-period-controls flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
-          <label className="dashboard-month-field relative min-w-0">
-            <span className="sr-only">{pick('Pilih bulan laporan', 'Select report month')}</span>
-            <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-            <input type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value || currentMonth)} className="dashboard-month-input w-full min-w-0 pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500" />
-          </label>
-          {selectedMonth !== currentMonth && <button type="button" onClick={() => setSelectedMonth(currentMonth)} className="px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">{pick('Bulan ini', 'This month')}</button>}
+        <div className="dashboard-header-actions">
+          <div className="dashboard-period-controls flex items-center gap-2 min-w-0">
+            <label className="dashboard-month-field relative min-w-0">
+              <span className="sr-only">{pick('Pilih bulan laporan', 'Select report month')}</span>
+              <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <input type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value || currentMonth)} className="dashboard-month-input w-full min-w-0 pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500" />
+            </label>
+            {selectedMonth !== currentMonth && <button type="button" onClick={() => setSelectedMonth(currentMonth)} className="dashboard-current-month px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100">{pick('Bulan ini', 'This month')}</button>}
+          </div>
+          <Link to="/expenses" className="dashboard-secondary-action">{pick('Buka Keuangan', 'Open Finance')}</Link>
+          <Link to="/expenses?add=1" className="dashboard-primary-action"><Plus className="h-4 w-4" />{pick('Tambah transaksi', 'Add transaction')}</Link>
         </div>
       </div>
 
-      {previousMonthHasData && <section className="dashboard-monthly-wrap-prompt">
-        <div className="dashboard-monthly-wrap-mark"><Sparkles className="h-5 w-5" /></div>
-        <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-900">{pick(`Monthly Wrap ${previousMonthLabel} sudah siap`, `Your ${previousMonthLabel} Monthly Wrap is ready`)}</p><p className="mt-0.5 text-sm text-gray-500">{pick('Lihat kembali pemasukan, pengeluaran, budget, dan aktivitas investasimu.', 'Look back at your income, expenses, budgets, and investment activity.')}</p></div>
-        <button type="button" onClick={() => setShowMonthlyWrap(true)}>{pick('Lihat rangkuman', 'View wrap')}</button>
-      </section>}
-
-      {wrappedYearHasData && <section className="dashboard-annual-wrapped-prompt">
-        <div className="dashboard-annual-wrapped-mark"><Sparkles className="h-5 w-5" /></div>
-        <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-900">FinTrack Wrapped {wrappedYear}</p><p className="mt-0.5 text-sm text-gray-500">{wrappedIsYearToDate ? pick('Lihat perjalanan finansialmu sejauh tahun ini.', 'See your financial journey so far this year.') : pick('Pemasukan, pengeluaran, budget, dan investasi dalam satu cerita.', 'Income, spending, budgets, and investments in one story.')}</p></div>
-        <div className="dashboard-annual-wrapped-actions">
-          {wrappedYears.length > 1 && <select value={wrappedYear} onChange={(event) => setWrappedYear(Number(event.target.value))} aria-label={pick('Pilih tahun Wrapped', 'Choose Wrapped year')}>{wrappedYears.map((year) => <option key={year} value={year}>{year}</option>)}</select>}
-          <button type="button" onClick={() => setShowAnnualWrapped(true)}>{pick('Buka Wrapped', 'Open Wrapped')}</button>
-        </div>
-      </section>}
-
       {/* Stats Cards */}
-      <div className="dashboard-metrics-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="dashboard-metrics-grid">
         <div className="dashboard-metric dashboard-expense-card bg-white rounded-xl shadow-sm p-5 border border-gray-200">
           <div className="flex items-center justify-between mb-4">
             <div className="p-2 bg-red-100 rounded-lg">
@@ -341,6 +333,7 @@ export default function Dashboard() {
           {portfolioLoading
             ? <div className="mt-2 h-8 w-40 animate-pulse rounded bg-gray-100" />
             : <p className="text-2xl font-bold text-gray-900">{privateAmount(formatCurrency(metrics.portfolioValue))}</p>}
+          <p className="text-xs text-gray-500 mt-2">{activeAssetCount} {pick('instrumen aktif', 'active instruments')}</p>
         </div>
 
         <div className="dashboard-metric dashboard-profit-card bg-white rounded-xl shadow-sm p-5 border border-gray-200">
@@ -365,17 +358,24 @@ export default function Dashboard() {
           </>}
         </div>
 
-        <div className="dashboard-metric dashboard-assets-card bg-white rounded-xl shadow-sm p-5 border border-gray-200">
-          <div className="flex items-center justify-between mb-4">
-            <div className="p-2 bg-purple-100 rounded-lg">
-              <DollarSign className="w-6 h-6 text-purple-600" />
-            </div>
-          </div>
-          <p className="text-sm text-gray-600 mb-1">{pick('Aset aktif', 'Active Assets')}</p>
-          <p className="text-2xl font-bold text-gray-900">{(holdings ?? []).length + investmentAssets.filter((asset) => asset.market_value > 0).length}</p>
-          <p className="text-sm text-gray-600 mt-1">{pick('Seluruh instrumen', 'All instruments')}</p>
-        </div>
       </div>
+
+      {(previousMonthHasData || wrappedYearHasData) && <section className="dashboard-report-center">
+        <div className="dashboard-report-center-heading"><div><p>{pick('Laporan & Wrapped', 'Reports & Wrapped')}</p><span>{pick('Tinjau kembali perjalanan finansial Anda.', 'Review your financial journey.')}</span></div></div>
+        {previousMonthHasData && <div className="dashboard-monthly-wrap-prompt">
+          <div className="dashboard-monthly-wrap-mark"><Sparkles className="h-5 w-5" /></div>
+          <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-900">{pick(`Monthly Wrap ${previousMonthLabel} sudah siap`, `Your ${previousMonthLabel} Monthly Wrap is ready`)}</p><p className="mt-0.5 text-sm text-gray-500">{pick('Lihat kembali pemasukan, pengeluaran, budget, dan aktivitas investasimu.', 'Look back at your income, expenses, budgets, and investment activity.')}</p></div>
+          <button type="button" onClick={() => setShowMonthlyWrap(true)}>{pick('Lihat rangkuman', 'View wrap')}</button>
+        </div>}
+        {wrappedYearHasData && <div className="dashboard-annual-wrapped-prompt">
+          <div className="dashboard-annual-wrapped-mark"><Sparkles className="h-5 w-5" /></div>
+          <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-900">FinTrack Wrapped {wrappedYear}</p><p className="mt-0.5 text-sm text-gray-500">{wrappedIsYearToDate ? pick('Lihat perjalanan finansialmu sejauh tahun ini.', 'See your financial journey so far this year.') : pick('Pemasukan, pengeluaran, budget, dan investasi dalam satu cerita.', 'Income, spending, budgets, and investments in one story.')}</p></div>
+          <div className="dashboard-annual-wrapped-actions">
+            {wrappedYears.length > 1 && <select value={wrappedYear} onChange={(event) => setWrappedYear(Number(event.target.value))} aria-label={pick('Pilih tahun Wrapped', 'Choose Wrapped year')}>{wrappedYears.map((year) => <option key={year} value={year}>{year}</option>)}</select>}
+            <button type="button" onClick={() => setShowAnnualWrapped(true)}>{pick('Buka Wrapped', 'Open Wrapped')}</button>
+          </div>
+        </div>}
+      </section>}
 
       {/* Budget Alert */}
       {metrics.totalBudget > 0 && metrics.budgetUsage > 80 && (
@@ -434,12 +434,11 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Holdings Summary */}
-      <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-        <h3 className="font-semibold text-gray-900">Kepemilikan saham</h3>
-        <p className="text-xs text-gray-500 mt-0.5 mb-4">Maksimal lima posisi saham aktif</p>
+      {/* Investment Summary */}
+      <div className="dashboard-investment-summary bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+        <div className="dashboard-section-heading"><div><h3 className="font-semibold text-gray-900">{pick('Ringkasan investasi', 'Investment summary')}</h3><p className="text-xs text-gray-500 mt-0.5">{pick('Maksimal lima instrumen aktif', 'Up to five active instruments')}</p></div><Link to="/portfolio">{pick('Lihat portofolio', 'View portfolio')}<ArrowRight className="h-4 w-4" /></Link></div>
         <div className="space-y-3">
-          {(holdings ?? []).slice(0, 5).map((holding) => (
+          {activeHoldings.slice(0, 5).map((holding) => (
             <div key={holding.ticker} className="dashboard-holding-row flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-lg">
               <div className="min-w-0">
                 <p className="font-medium text-gray-900">{holding.ticker}</p>
@@ -456,7 +455,13 @@ export default function Dashboard() {
               </div>
             </div>
           ))}
-          {(holdings ?? []).length === 0 && <p className="text-gray-500 text-center py-4">Belum ada saham aktif</p>}
+          {activeOtherAssets.slice(0, Math.max(0, 5 - activeHoldings.length)).map((asset) => (
+            <div key={`asset-${asset.id}`} className="dashboard-holding-row flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-lg">
+              <div className="min-w-0"><p className="font-medium text-gray-900">{asset.name}</p><p className="text-sm text-gray-600">{asset.symbol ? `${asset.symbol} · ` : ''}{asset.asset_type}</p></div>
+              <div className="dashboard-holding-value text-right shrink-0"><p className="font-medium text-gray-900">{privateAmount(formatCurrency(asset.market_value))}</p><p className={`text-sm ${asset.unrealized_pl >= 0 ? 'text-green-600' : 'text-red-600'}`}>{financialValuesHidden ? '' : asset.unrealized_pl >= 0 ? '+' : ''}{privateAmount(formatCurrency(asset.unrealized_pl))} ({privatePercentage(`${Number(asset.unrealized_pl_percent || 0).toFixed(2)}%`)})</p></div>
+            </div>
+          ))}
+          {activeAssetCount === 0 && <div className="dashboard-empty-state"><p>{pick('Belum ada instrumen investasi aktif.', 'No active investment instruments yet.')}</p><Link to="/portfolio">{pick('Tambahkan instrumen', 'Add an instrument')}</Link></div>}
         </div>
       </div>
 
