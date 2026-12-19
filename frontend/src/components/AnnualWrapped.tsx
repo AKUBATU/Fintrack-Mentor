@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft, ArrowRight, BarChart3, CalendarDays, ChartPie, CircleDollarSign,
-  CreditCard, Landmark, ReceiptText, Sparkles, Target, TrendingDown, TrendingUp, X,
+  CreditCard, Download, Landmark, ReceiptText, Share2, Sparkles, Target,
+  TrendingDown, TrendingUp, X,
 } from 'lucide-react';
 import type {
   Budget, DashboardHolding, Dividend, ExpenseTransaction, InvestmentAsset, StockTransaction,
@@ -9,6 +10,7 @@ import type {
 import { useLanguage } from '../contexts/LanguageContext';
 import { useFinancialPrivacy } from '../contexts/FinancialPrivacyContext';
 import { formatCurrency } from '../utils/formatters';
+import { createAnnualWrappedImage, downloadAnnualWrappedImage } from '../utils/annualWrappedShare';
 
 interface AnnualWrappedProps {
   year: number;
@@ -60,6 +62,7 @@ export default function AnnualWrapped({
   const { locale, pick } = useLanguage();
   const { hidden, amount: privateAmount, percentage: privatePercentage } = useFinancialPrivacy();
   const [active, setActive] = useState(0);
+  const [shareState, setShareState] = useState<'idle' | 'working' | 'done' | 'error'>('idle');
   const touchStart = useRef<number | null>(null);
   const yearPrefix = `${year}-`;
 
@@ -158,14 +161,49 @@ export default function AnnualWrapped({
       ? pick(`Arus kasmu positif${data.categories[0] ? `, dengan ${data.categories[0][0]} sebagai kategori pengeluaran terbesar` : ''}.`, `Your cash flow was positive${data.categories[0] ? `, with ${data.categories[0][0]} as your largest spending category` : ''}.`)
       : pick(`Arus kasmu negatif${data.categories[0] ? ` dan ${data.categories[0][0]} menjadi kategori pengeluaran terbesar` : ''}.`, `Your cash flow was negative${data.categories[0] ? ` and ${data.categories[0][0]} was your largest spending category` : ''}.`);
     result.push({
-      key: 'conclusion', eyebrow: pick('KESIMPULAN', 'YOUR YEAR IN REVIEW'), title: pick(`${year} dalam satu kalimat`, `${year} in one sentence`), icon: ReceiptText, tone: positiveCashFlow ? 'monthly-wrap-tone-green' : 'monthly-wrap-tone-amber',
-      content: <div className="annual-wrapped-conclusion"><p>{conclusion}</p>{data.bestCashFlowMonth && <span>{pick('Arus kas terbaik', 'Best cash-flow month')}: <b>{data.bestCashFlowMonth.label}</b></span>}{data.biggestExpenseMonth && <span>{pick('Pengeluaran tertinggi', 'Highest-spending month')}: <b>{data.biggestExpenseMonth.label}</b></span>}<small>{pick('Kesimpulan edukatif berdasarkan data FinTrack, bukan rekomendasi finansial profesional.', 'Educational summary based on FinTrack data, not professional financial advice.')}</small></div>,
-    }, {
-      key: 'finish', eyebrow: pick('SELESAI', 'THAT’S A WRAP'), title: pick(`${year} sudah dirangkum`, `${year} is all wrapped up`), icon: Sparkles, tone: 'monthly-wrap-tone-blue',
-      content: <div className="monthly-wrap-finish"><p>{pick('Buka laporan tahunan untuk melihat transaksi, kategori, sumber saldo, dan budget secara rinci.', 'Open the annual report to review transactions, categories, fund sources, and budgets in detail.')}</p><button type="button" onClick={onOpenReport}><CalendarDays className="h-4 w-4" />{pick('Lihat laporan tahunan', 'View annual report')}</button>{hidden && <small className="annual-wrapped-note">{pick('Nominal mengikuti mode privasi Anda.', 'Amounts follow your privacy setting.')}</small>}</div>,
+      key: 'conclusion', eyebrow: 'FINTRACK WRAPPED', title: pick(`Inilah cerita ${year} milikmu`, `This was your ${year}`), icon: ReceiptText, tone: positiveCashFlow ? 'monthly-wrap-tone-green' : 'monthly-wrap-tone-amber',
+      content: <div className="annual-wrapped-share-preview"><div className="annual-wrapped-share-year">{year}</div><p>{conclusion}</p><div className="annual-wrapped-share-stats"><span><b>{data.transactions.length}</b>{pick('transaksi', 'transactions')}</span><span><b>{data.activeMonths.length}/12</b>{pick('bulan aktif', 'active months')}</span><span><b>{data.bestCashFlowMonth?.label || '-'}</b>{pick('bulan terbaik', 'best month')}</span></div><small>{pick('Slide ini siap dibagikan. Nominal mengikuti pengaturan privasi Anda.', 'This slide is ready to share. Amounts follow your privacy setting.')}</small></div>,
     });
     return result;
   }, [data, hidden, isYearToDate, onOpenReport, pick, privateAmount, privatePercentage, userName, year]);
+
+  const buildShareImage = async (shouldShare: boolean) => {
+    if (shareState === 'working') return;
+    setShareState('working');
+    const positiveCashFlow = data.balance >= 0;
+    const summary = positiveCashFlow
+      ? pick(`Arus kas tetap positif${data.categories[0] ? `, sementara ${data.categories[0][0]} menjadi pengeluaran terbesar` : ''}.`, `Cash flow stayed positive${data.categories[0] ? `, while ${data.categories[0][0]} was the largest spending category` : ''}.`)
+      : pick(`Pengeluaran lebih besar dari pemasukan${data.categories[0] ? `, dengan ${data.categories[0][0]} sebagai kategori terbesar` : ''}.`, `Spending exceeded income${data.categories[0] ? `, with ${data.categories[0][0]} as the largest category` : ''}.`);
+    try {
+      const blob = await createAnnualWrappedImage({
+        year,
+        name: userName?.split(' ')[0] || pick('Perjalanan finansial Anda', 'Your financial journey'),
+        locale,
+        headline: pick(`Cerita finansial ${year}`, `Your ${year} financial story`),
+        summary,
+        transactionCount: data.transactions.length,
+        activeMonths: data.activeMonths.length,
+        netCashFlow: privateAmount(`${data.balance >= 0 ? '+' : ''}${formatCurrency(data.balance)}`),
+        topCategory: data.categories[0]?.[0] || '-',
+        bestMonth: data.bestCashFlowMonth?.label || '-',
+        investmentHighlight: data.assetCount
+          ? pick(`${data.assetCount} aset aktif tercatat di FinTrack`, `${data.assetCount} active assets tracked in FinTrack`)
+          : undefined,
+      });
+      const file = new File([blob], `FinTrack-Wrapped-${year}.png`, { type: 'image/png' });
+      const navigatorWithShare = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
+      if (shouldShare && navigator.share && (!navigatorWithShare.canShare || navigatorWithShare.canShare({ files: [file] }))) {
+        await navigator.share({ title: `FinTrack Wrapped ${year}`, files: [file] });
+      } else {
+        downloadAnnualWrappedImage(blob, year);
+      }
+      setShareState('done');
+      window.setTimeout(() => setShareState('idle'), 1800);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') setShareState('idle');
+      else setShareState('error');
+    }
+  };
 
   const go = (next: number) => setActive(Math.max(0, Math.min(slides.length - 1, next)));
   useEffect(() => {
@@ -183,11 +221,11 @@ export default function AnnualWrapped({
   const slide = slides[active];
   const Icon = slide.icon;
   return <div className="monthly-wrap-overlay fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-labelledby="annual-wrapped-title">
-    <section className={`monthly-wrap-modal annual-wrapped-modal ${slide.tone}`} onTouchStart={(event) => { touchStart.current = event.touches[0].clientX; }} onTouchEnd={(event) => { if (touchStart.current === null) return; const delta = event.changedTouches[0].clientX - touchStart.current; if (Math.abs(delta) > 55) go(active + (delta < 0 ? 1 : -1)); touchStart.current = null; }}>
+    <section className={`monthly-wrap-modal annual-wrapped-modal annual-wrapped-slide-${slide.key} ${slide.tone}`} onTouchStart={(event) => { touchStart.current = event.touches[0].clientX; }} onTouchEnd={(event) => { if (touchStart.current === null) return; const delta = event.changedTouches[0].clientX - touchStart.current; if (Math.abs(delta) > 55) go(active + (delta < 0 ? 1 : -1)); touchStart.current = null; }}>
       <div className="monthly-wrap-progress" aria-label={`${active + 1} / ${slides.length}`}>{slides.map((item, index) => <span key={item.key} className={index <= active ? 'is-active' : ''} />)}</div>
       <button type="button" onClick={onClose} className="monthly-wrap-close" aria-label={pick('Tutup FinTrack Wrapped', 'Close FinTrack Wrapped')}><X className="h-5 w-5" /></button>
       <div className="monthly-wrap-body" key={slide.key}><div className="monthly-wrap-icon"><Icon className="h-6 w-6" /></div><p className="monthly-wrap-eyebrow">{slide.eyebrow}</p><h2 id="annual-wrapped-title">{slide.title}</h2>{slide.content}</div>
-      <footer className="monthly-wrap-nav"><button type="button" onClick={() => go(active - 1)} disabled={active === 0}><ArrowLeft className="h-4 w-4" />{pick('Sebelumnya', 'Previous')}</button><span>{active + 1} / {slides.length}</span><button type="button" onClick={() => active === slides.length - 1 ? onClose() : go(active + 1)}>{active === slides.length - 1 ? pick('Selesai', 'Done') : pick('Berikutnya', 'Next')}{active < slides.length - 1 && <ArrowRight className="h-4 w-4" />}</button></footer>
+      {active === slides.length - 1 ? <footer className="annual-wrapped-final-actions"><button type="button" className="annual-wrapped-report-button" onClick={onOpenReport}><CalendarDays className="h-4 w-4" />{pick('Laporan', 'Report')}</button><button type="button" onClick={() => buildShareImage(false)} disabled={shareState === 'working'}><Download className="h-4 w-4" />{pick('Simpan', 'Save')}</button><button type="button" className="annual-wrapped-share-button" onClick={() => buildShareImage(true)} disabled={shareState === 'working'}><Share2 className="h-4 w-4" />{shareState === 'working' ? pick('Menyiapkan…', 'Preparing…') : shareState === 'done' ? pick('Siap', 'Ready') : pick('Bagikan', 'Share')}</button>{shareState === 'error' && <small>{pick('Gambar belum berhasil dibuat. Silakan coba kembali.', 'The image could not be created. Please try again.')}</small>}</footer> : <footer className="monthly-wrap-nav"><button type="button" onClick={() => go(active - 1)} disabled={active === 0}><ArrowLeft className="h-4 w-4" />{pick('Sebelumnya', 'Previous')}</button><span>{active + 1} / {slides.length}</span><button type="button" onClick={() => go(active + 1)}>{pick('Berikutnya', 'Next')}<ArrowRight className="h-4 w-4" /></button></footer>}
     </section>
   </div>;
 }

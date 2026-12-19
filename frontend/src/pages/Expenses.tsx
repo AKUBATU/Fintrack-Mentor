@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useData } from '../contexts/DataContext';
-import { Plus, Trash2, Download, AlertTriangle, Camera, Search, X, WalletCards, CalendarDays, Pencil, ChevronDown, LoaderCircle, ArrowRightLeft, Landmark, Banknote } from 'lucide-react';
+import { Plus, Trash2, Download, AlertTriangle, Camera, Search, X, WalletCards, CalendarDays, Pencil, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, ArrowRightLeft, Landmark, Banknote, ReceiptText, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../services/api';
 import ProcessingOverlay from '../components/ProcessingOverlay';
@@ -21,6 +21,13 @@ const getLocalDateValue = () => {
   const day = String(today.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
+
+const formatDateValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const compactAmount = (amount: number, locale: string) => new Intl.NumberFormat(locale, {
+  notation: 'compact',
+  maximumFractionDigits: amount >= 1_000_000 ? 1 : 0,
+}).format(Math.abs(amount));
 
 export default function Expenses() {
   const { locale, t, pick } = useLanguage();
@@ -69,6 +76,7 @@ export default function Expenses() {
   const [summarySource, setSummarySource] = useState('all');
   const [summaryDate, setSummaryDate] = useState(getLocalDateValue);
   const [budgetDate, setBudgetDate] = useState(getLocalDateValue);
+  const [calendarMonth, setCalendarMonth] = useState(() => getLocalDateValue().slice(0, 7));
   const [accountDialog, setAccountDialog] = useState<string | null>(null);
   const [transferDialog, setTransferDialog] = useState(false);
   const [savingFunds, setSavingFunds] = useState(false);
@@ -346,6 +354,73 @@ export default function Expenses() {
     month: 'long',
     year: 'numeric',
   });
+
+  const calendarData = useMemo(() => {
+    const [year, month] = calendarMonth.split('-').map(Number);
+    const monthStart = new Date(year, month - 1, 1);
+    const monthEnd = new Date(year, month, 0);
+    const gridStart = new Date(monthStart);
+    gridStart.setDate(monthStart.getDate() - ((monthStart.getDay() + 6) % 7));
+    const visibleTransactions = summarySource === 'all'
+      ? expenses
+      : expenses.filter((transaction) => transaction.fundSource === summarySource);
+    const byDate = visibleTransactions.reduce((map, transaction) => {
+      const current = map.get(transaction.date) || { income: 0, expense: 0, count: 0 };
+      if (transaction.transactionType === 'income') current.income += transaction.amount;
+      else current.expense += transaction.amount;
+      current.count += 1;
+      map.set(transaction.date, current);
+      return map;
+    }, new Map<string, { income: number; expense: number; count: number }>());
+    const days = Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(gridStart);
+      date.setDate(gridStart.getDate() + index);
+      const dateValue = formatDateValue(date);
+      const values = byDate.get(dateValue) || { income: 0, expense: 0, count: 0 };
+      return {
+        date,
+        dateValue,
+        ...values,
+        net: values.income - values.expense,
+        inMonth: date.getMonth() === month - 1,
+      };
+    });
+    const monthPrefix = `${calendarMonth}-`;
+    const monthTransactions = visibleTransactions.filter((transaction) => transaction.date.startsWith(monthPrefix));
+    const activeDates = new Set(monthTransactions.map((transaction) => transaction.date));
+    const expenseByDate = monthTransactions.filter((transaction) => transaction.transactionType === 'expense').reduce((map, transaction) => {
+      map.set(transaction.date, (map.get(transaction.date) || 0) + transaction.amount);
+      return map;
+    }, new Map<string, number>());
+    const expenseDays = Array.from(expenseByDate.entries()).sort((a, b) => b[1] - a[1]);
+    const totalExpense = expenseDays.reduce((sum, [, amount]) => sum + amount, 0);
+    const largestIncome = [...monthTransactions]
+      .filter((transaction) => transaction.transactionType === 'income')
+      .sort((a, b) => b.amount - a.amount)[0];
+    return {
+      days,
+      monthLabel: monthStart.toLocaleDateString(locale, { month: 'long', year: 'numeric' }),
+      daysInMonth: monthEnd.getDate(),
+      activeDays: activeDates.size,
+      averageExpense: expenseDays.length ? totalExpense / expenseDays.length : 0,
+      highestExpense: expenseDays[0],
+      largestIncome,
+    };
+  }, [calendarMonth, expenses, locale, summarySource]);
+
+  const changeCalendarMonth = (offset: number) => {
+    const [year, month] = calendarMonth.split('-').map(Number);
+    const target = new Date(year, month - 1 + offset, 1);
+    setCalendarMonth(`${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}`);
+  };
+
+  const selectCalendarDate = (dateValue: string) => {
+    setHistoryDate(dateValue);
+    setBudgetDate(dateValue);
+    setSummaryDate(dateValue);
+    setSummaryMode('daily');
+    window.setTimeout(() => document.getElementById('finance-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  };
 
   const budgetOverview = useMemo(() => {
     const selectedDate = new Date(`${budgetDate}T00:00:00`);
@@ -696,7 +771,61 @@ export default function Expenses() {
         </div>
       </section>
 
-      <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
+      <section className="finance-calendar-section">
+        <div className="finance-calendar-main">
+          <header className="finance-calendar-header">
+            <div>
+              <p className="finance-section-kicker">{pick('Kalender arus kas', 'Cash-flow calendar')}</p>
+              <h2>{calendarData.monthLabel}</h2>
+              <p>{pick('Nominal pada tanggal menunjukkan arus kas bersih hari tersebut.', 'Each date shows that day’s net cash flow.')}</p>
+            </div>
+            <div className="finance-calendar-nav" aria-label={pick('Navigasi bulan', 'Month navigation')}>
+              <button type="button" onClick={() => changeCalendarMonth(-1)} aria-label={pick('Bulan sebelumnya', 'Previous month')}><ChevronLeft className="h-4 w-4" /></button>
+              <button type="button" className="finance-calendar-today" onClick={() => setCalendarMonth(getLocalDateValue().slice(0, 7))}>{pick('Bulan ini', 'This month')}</button>
+              <button type="button" onClick={() => changeCalendarMonth(1)} aria-label={pick('Bulan berikutnya', 'Next month')}><ChevronRight className="h-4 w-4" /></button>
+            </div>
+          </header>
+          <div className="finance-calendar-legend" aria-label={pick('Keterangan kalender', 'Calendar legend')}>
+            <span><i className="finance-calendar-dot finance-calendar-dot-positive" />{pick('Surplus', 'Surplus')}</span>
+            <span><i className="finance-calendar-dot finance-calendar-dot-negative" />{pick('Defisit', 'Deficit')}</span>
+            <span><i className="finance-calendar-dot finance-calendar-dot-today" />{pick('Hari ini', 'Today')}</span>
+          </div>
+          <div className="finance-calendar-weekdays" aria-hidden="true">
+            {(locale.startsWith('id') ? ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((day) => <span key={day}>{day}</span>)}
+          </div>
+          <div className="finance-calendar-grid">
+            {calendarData.days.map((day) => {
+              const isToday = day.dateValue === getLocalDateValue();
+              const isSelected = day.dateValue === historyDate;
+              const state = day.count === 0 ? 'empty' : day.net >= 0 ? 'positive' : 'negative';
+              return <button
+                type="button"
+                key={day.dateValue}
+                onClick={() => selectCalendarDate(day.dateValue)}
+                className={`finance-calendar-day is-${state}${day.inMonth ? '' : ' is-outside'}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
+                aria-label={`${day.date.toLocaleDateString(locale, { dateStyle: 'long' })}${day.count ? `, ${day.count} ${pick('transaksi', 'transactions')}` : ''}`}
+              >
+                <span>{day.date.getDate()}</span>
+                {day.count > 0 && <small>{financialValuesHidden ? '•••' : `${day.net >= 0 ? '+' : '−'}${compactAmount(day.net, locale)}`}</small>}
+              </button>;
+            })}
+          </div>
+        </div>
+        <aside className="finance-calendar-insights">
+          <div className="finance-calendar-insights-heading">
+            <ReceiptText className="h-5 w-5" />
+            <div><h3>{pick('Sorotan bulan ini', 'This month’s highlights')}</h3><p>{fundSourceLabels[summarySource]}</p></div>
+          </div>
+          <dl>
+            <div><dt><CalendarDays className="h-4 w-4" />{pick('Hari aktif', 'Active days')}</dt><dd>{calendarData.activeDays}/{calendarData.daysInMonth}</dd></div>
+            <div><dt><ReceiptText className="h-4 w-4" />{pick('Rata-rata pengeluaran/hari', 'Average expense/day')}</dt><dd>{privateAmount(formatCurrency(calendarData.averageExpense))}</dd></div>
+            <div><dt><AlertTriangle className="h-4 w-4" />{pick('Hari paling boros', 'Highest-spending day')}</dt><dd className="text-red-600">{calendarData.highestExpense ? privateAmount(formatCurrency(calendarData.highestExpense[1])) : '-'}</dd>{calendarData.highestExpense && <small>{new Date(`${calendarData.highestExpense[0]}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short', weekday: 'short' })}</small>}</div>
+            <div><dt><TrendingUp className="h-4 w-4" />{pick('Pemasukan terbesar', 'Largest income')}</dt><dd className="text-green-600">{calendarData.largestIncome ? privateAmount(formatCurrency(calendarData.largestIncome.amount)) : '-'}</dd>{calendarData.largestIncome && <small>{new Date(`${calendarData.largestIncome.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short', weekday: 'short' })}</small>}</div>
+          </dl>
+        </aside>
+      </section>
+
+      <section className="finance-funds-section bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div><h3 className="font-semibold text-gray-900">{pick('Sumber Saldo', 'Fund Sources')}</h3><p className="text-sm text-gray-500">{pick('Saldo rekening dan cash dihitung dari saldo awal, transaksi, serta transfer.', 'Account and cash balances include opening balances, transactions, and transfers.')}</p></div>
           <div className="flex flex-col sm:flex-row gap-2"><button type="button" onClick={openNewAccountDialog} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"><Plus className="w-4 h-4" /> {pick('Tambah Sumber', 'Add Source')}</button><button type="button" onClick={() => { const [first, second] = fundAccounts; if (first && second) setTransferForm((current) => ({ ...current, fromSource: first.source, toSource: second.source })); setTransferDialog(true); }} disabled={fundAccounts.length < 2} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 disabled:opacity-50"><ArrowRightLeft className="w-4 h-4" /> {pick('Transfer Saldo', 'Transfer Funds')}</button></div>
@@ -715,7 +844,7 @@ export default function Expenses() {
       </section>
 
       {/* Budget */}
-      <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+      <div className="finance-budget-section bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200">
         <div className="space-y-4">
           <div className="finance-budget-header">
             <div>
@@ -1146,7 +1275,7 @@ export default function Expenses() {
       )}
 
       {/* Transactions List */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200">
+      <div id="finance-history" className="finance-history-section bg-white rounded-xl shadow-sm border border-gray-200 scroll-mt-6">
         <div className="p-6">
           <div className="finance-history-header">
             <div>
