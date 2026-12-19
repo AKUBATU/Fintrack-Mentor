@@ -2146,6 +2146,46 @@ html {
 .finance-budget-section,
 .finance-history-section { box-shadow: 0 1px 2px rgba(15, 23, 42, .03); }
 
+.finance-budget-breakdown { border-top: 1px solid #e2e8f0; }
+.finance-budget-breakdown > button { display: flex; width: 100%; min-height: 2.5rem; padding: .7rem 0 0; align-items: center; justify-content: space-between; gap: .75rem; color: #475569; font-size: .75rem; font-weight: 650; text-align: left; }
+.finance-budget-breakdown-list { display: grid; gap: .75rem; padding-top: .8rem; }
+.finance-budget-breakdown-list > p { color: #94a3b8; font-size: .72rem; }
+.finance-budget-breakdown-row { display: grid; gap: .35rem; }
+.finance-budget-breakdown-row > div:first-child,
+.finance-budget-breakdown-row small { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.finance-budget-breakdown-row > div:first-child span { min-width: 0; overflow: hidden; color: #334155; font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
+.finance-budget-breakdown-row > div:first-child strong { flex: 0 0 auto; color: #172033; font-size: .74rem; font-variant-numeric: tabular-nums; }
+.finance-budget-breakdown-track { height: .3rem; overflow: hidden; border-radius: 999px; background: #e2e8f0; }
+.finance-budget-breakdown-track i { display: block; height: 100%; border-radius: inherit; background: #3b82f6; }
+.finance-budget-breakdown-row small { color: #94a3b8; font-size: .62rem; }
+
+.finance-subcategory-create > label { display: block; margin-bottom: .4rem; color: #475569; font-size: .78rem; font-weight: 650; }
+.finance-subcategory-create > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+.finance-subcategory-create input { min-width: 0; padding: .65rem .75rem; border: 1px solid #cbd5e1; border-radius: .55rem; background: white; font-size: .85rem; }
+.finance-subcategory-create button { display: inline-flex; min-height: 2.6rem; padding: .6rem .8rem; align-items: center; justify-content: center; gap: .35rem; border-radius: .55rem; color: white; background: #2563eb; font-size: .78rem; font-weight: 650; }
+.finance-subcategory-create button:disabled { opacity: .5; }
+.finance-subcategory-groups { display: grid; gap: 1.25rem; margin-top: 1.4rem; }
+.finance-subcategory-groups section { display: grid; gap: .35rem; }
+.finance-subcategory-groups h4 { margin-bottom: .15rem; color: #64748b; font-size: .68rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.finance-subcategory-groups section > div { display: flex; min-height: 2.65rem; padding: .5rem .65rem; align-items: center; justify-content: space-between; gap: .75rem; border: 1px solid #e2e8f0; border-radius: .55rem; color: #334155; font-size: .8rem; }
+.finance-subcategory-groups section > p { padding: .7rem 0; color: #94a3b8; font-size: .78rem; }
+.finance-subcategory-groups small { color: #94a3b8; font-size: .65rem; }
+.finance-subcategory-select { min-width: 0; flex: 1; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.finance-subcategory-delete { display: inline-flex; width: 2rem; height: 2rem; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: .45rem; color: #dc2626; }
+.finance-subcategory-delete:hover { background: #fef2f2; }
+
+.dark .finance-budget-breakdown { border-color: #334155; }
+.dark .finance-budget-breakdown > button,
+.dark .finance-budget-breakdown-row > div:first-child span { color: #cbd5e1; }
+.dark .finance-budget-breakdown-row > div:first-child strong { color: #f1f5f9; }
+.dark .finance-budget-breakdown-track { background: #334155; }
+.dark .finance-subcategory-create > label { color: #cbd5e1; }
+.dark .finance-subcategory-create input { border-color: #475569; color: #f1f5f9; background: #0f172a; }
+.dark .finance-subcategory-groups h4,
+.dark .finance-subcategory-groups small { color: #94a3b8; }
+.dark .finance-subcategory-groups section > div { border-color: #334155; color: #e2e8f0; background: #0f172a; }
+.dark .finance-subcategory-delete:hover { background: rgba(127, 29, 29, .25); }
+
 .dark .finance-calendar-section { border-color: #334155; background: #111827; }
 .dark .finance-calendar-header h2,
 .dark .finance-calendar-insights-heading h3,

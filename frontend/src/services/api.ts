@@ -32,6 +32,7 @@ interface AccountDataResponse {
   fund_accounts: FundAccountResponse[];
   fund_transfers: FundTransferResponse[];
   custom_categories: TransactionCategoryResponse[];
+  custom_subcategories: TransactionSubcategoryResponse[];
 }
 
 export interface ProfilePreferenceResponse {
@@ -65,6 +66,13 @@ export interface FundTransferResponse {
 export interface TransactionCategoryResponse {
   id: number;
   transaction_type: 'income' | 'expense';
+  name: string;
+}
+
+export interface TransactionSubcategoryResponse {
+  id: number;
+  transaction_type: 'income' | 'expense';
+  category: string;
   name: string;
 }
 
@@ -144,6 +152,7 @@ function normalizeExpensePayload(payload: any) {
     amount: payload.amount,
     transaction_type: payload.transactionType ?? payload.transaction_type ?? 'expense',
     category: payload.category,
+    subcategory: payload.subcategory || null,
     payment_method: payload.paymentMethod ?? payload.payment_method ?? '',
     fund_source: payload.fundSource ?? payload.fund_source ?? 'bank',
     merchant,
@@ -343,6 +352,12 @@ export const api = {
   },
   async deleteTransactionCategory(id: number) {
     return request<{ ok: boolean }>(`/api/transaction-categories/${id}`, { method: 'DELETE' });
+  },
+  async createTransactionSubcategory(payload: { transaction_type: 'income' | 'expense'; category: string; name: string }) {
+    return request<TransactionSubcategoryResponse>(`/api/transaction-subcategories`, { method: 'POST', body: JSON.stringify(payload) });
+  },
+  async deleteTransactionSubcategory(id: number) {
+    return request<{ ok: boolean }>(`/api/transaction-subcategories/${id}`, { method: 'DELETE' });
   },
 
   // Portfolio

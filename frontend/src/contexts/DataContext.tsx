@@ -50,6 +50,7 @@ export interface ExpenseTransaction {
   date: string
   amount: number
   category: string
+  subcategory?: string
   paymentMethod: string
   fundSource: string
   merchant: string
@@ -156,6 +157,13 @@ export interface TransactionCategory {
   name: string
 }
 
+export interface TransactionSubcategory {
+  id: string
+  transactionType: 'income' | 'expense'
+  category: string
+  name: string
+}
+
 const defaultUserProfile: UserProfile = {
   dcaStrategy: 'Belum diatur',
   dcaAmount: 0,
@@ -182,6 +190,7 @@ interface DataContextType {
   fundAccounts: FundAccount[]
   fundTransfers: FundTransfer[]
   customCategories: TransactionCategory[]
+  customSubcategories: TransactionSubcategory[]
 
   addExpense(expense: ExpenseInput): Promise<void>
   updateExpense(id: string, expense: ExpenseInput): Promise<void>
@@ -213,6 +222,8 @@ interface DataContextType {
   deleteFundTransfer(id: string): Promise<void>
   addCustomCategory(transactionType: 'income' | 'expense', name: string): Promise<void>
   deleteCustomCategory(id: string): Promise<void>
+  addCustomSubcategory(transactionType: 'income' | 'expense', category: string, name: string): Promise<void>
+  deleteCustomSubcategory(id: string): Promise<void>
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined)
@@ -320,6 +331,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [fundAccounts, setFundAccounts] = useState<FundAccount[]>([])
   const [fundTransfers, setFundTransfers] = useState<FundTransfer[]>([])
   const [customCategories, setCustomCategories] = useState<TransactionCategory[]>([])
+  const [customSubcategories, setCustomSubcategories] = useState<TransactionSubcategory[]>([])
   const accountSyncInFlight = useRef(false)
 
   /* ================= Load account data from backend ================= */
@@ -336,6 +348,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         amount: Number(row.amount),
         transactionType: row.transaction_type === 'income' ? 'income' : 'expense',
         category: row.category,
+        subcategory: row.subcategory || undefined,
         paymentMethod: row.payment_method,
         fundSource: row.fund_source === 'cash' ? 'cash' : 'bank',
         merchant: row.merchant || '',
@@ -416,6 +429,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
         amount: Number(row.amount), date: row.date, notes: row.notes || '',
       })))
       setCustomCategories((data.custom_categories ?? []).map((row) => ({ id: String(row.id), transactionType: row.transaction_type, name: row.name })))
+      setCustomSubcategories((data.custom_subcategories ?? []).map((row) => ({
+        id: String(row.id), transactionType: row.transaction_type, category: row.category, name: row.name,
+      })))
       } catch (error) {
         console.error('Failed to load account data:', error)
         if (!silent) toast.error('Data akun gagal dimuat. Silakan coba login kembali.')
@@ -439,6 +455,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setFundAccounts([])
       setFundTransfers([])
       setCustomCategories([])
+      setCustomSubcategories([])
       return
     }
 
@@ -715,6 +732,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setCustomCategories((items) => items.filter((item) => item.id !== id))
   }
 
+  const addCustomSubcategory = async (transactionType: 'income' | 'expense', category: string, name: string) => {
+    const created = await api.createTransactionSubcategory({ transaction_type: transactionType, category, name })
+    setCustomSubcategories((items) => [...items, {
+      id: String(created.id), transactionType: created.transaction_type,
+      category: created.category, name: created.name,
+    }].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)))
+  }
+
+  const deleteCustomSubcategory = async (id: string) => {
+    await api.deleteTransactionSubcategory(Number(id))
+    setCustomSubcategories((items) => items.filter((item) => item.id !== id))
+  }
+
   const refreshCalculations = () => {
     setStockHoldings((prev) => buildHoldingsFromTransactions(stockTransactions, prev, stockPrices))
   }
@@ -735,6 +765,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         fundAccounts,
         fundTransfers,
         customCategories,
+        customSubcategories,
         addExpense,
         updateExpense,
         deleteExpense,
@@ -759,6 +790,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         deleteFundTransfer,
         addCustomCategory,
         deleteCustomCategory,
+        addCustomSubcategory,
+        deleteCustomSubcategory,
       }}
     >
       {children}

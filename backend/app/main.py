@@ -16,6 +16,7 @@ from .models.user_preference import UserPreference
 from .models.fund_account import FundAccount
 from .models.fund_transfer import FundTransfer
 from .models.transaction_category import TransactionCategory
+from .models.transaction_subcategory import TransactionSubcategory
 from .models.rate_limit import RateLimitBucket
 from .api.router import api_router
 
@@ -41,6 +42,7 @@ def create_production_schema():
     FundAccount.__table__.create(bind=engine, checkfirst=True)
     FundTransfer.__table__.create(bind=engine, checkfirst=True)
     TransactionCategory.__table__.create(bind=engine, checkfirst=True)
+    TransactionSubcategory.__table__.create(bind=engine, checkfirst=True)
     RateLimitBucket.__table__.create(bind=engine, checkfirst=True)
     Base.metadata.create_all(bind=engine)
     if engine.dialect.name == "postgresql" and settings.DATABASE_SCHEMA == "fintrack_app":
@@ -58,6 +60,7 @@ def create_production_schema():
                 connection.execute(text(statement))
             expense_columns = (
                 "transaction_type VARCHAR(10) NOT NULL DEFAULT 'expense'",
+                "subcategory VARCHAR(80)",
                 "merchant VARCHAR(120) NOT NULL DEFAULT ''",
                 "notes VARCHAR(500) NOT NULL DEFAULT ''",
                 "receipt_path VARCHAR(500)",
@@ -131,6 +134,20 @@ def create_production_schema():
                 else:
                     connection.execute(text(
                         f"ALTER TABLE {table_name} ADD COLUMN fund_source VARCHAR(20) NOT NULL DEFAULT 'bank'"
+                    ))
+        if "subcategory" not in expense_columns:
+            preparer = engine.dialect.identifier_preparer
+            table_name = preparer.quote("expenses")
+            if schema:
+                table_name = f"{preparer.quote_schema(schema)}.{table_name}"
+            with engine.begin() as connection:
+                if engine.dialect.name == "postgresql":
+                    connection.execute(text(
+                        f"ALTER TABLE {table_name} ADD COLUMN IF NOT EXISTS subcategory VARCHAR(80)"
+                    ))
+                else:
+                    connection.execute(text(
+                        f"ALTER TABLE {table_name} ADD COLUMN subcategory VARCHAR(80)"
                     ))
 
 # Origin yang diperbolehkan saat development

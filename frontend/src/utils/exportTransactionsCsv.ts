@@ -7,11 +7,12 @@ export function downloadTransactionsCsv(
 ) {
   const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
   const content = [
-    ['Tanggal', 'Jenis', 'Kategori', 'Sumber/Merchant', 'Metode', 'Sumber Saldo', 'Jumlah', 'Catatan'].map(escapeCsv).join(','),
+    ['Tanggal', 'Jenis', 'Kategori', 'Subkategori', 'Sumber/Merchant', 'Metode', 'Sumber Saldo', 'Jumlah', 'Catatan'].map(escapeCsv).join(','),
     ...transactions.map((transaction) => [
       transaction.date,
       transaction.transactionType,
       transaction.category,
+      transaction.subcategory || '',
       transaction.merchant,
       transaction.paymentMethod,
       fundSourceLabels[transaction.fundSource] || transaction.fundSource,

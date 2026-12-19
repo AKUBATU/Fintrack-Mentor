@@ -12,6 +12,7 @@ class Expense(Base):
     amount: Mapped[float] = mapped_column(Float, nullable=False)
     transaction_type: Mapped[str] = mapped_column(String(10), default="expense", nullable=False)
     category: Mapped[str] = mapped_column(String(80), nullable=False)
+    subcategory: Mapped[str | None] = mapped_column(String(80), nullable=True)
     payment_method: Mapped[str] = mapped_column(String(40), nullable=False)
     fund_source: Mapped[str] = mapped_column(String(20), default="bank", nullable=False)
     merchant: Mapped[str] = mapped_column(String(120), default="", nullable=False)

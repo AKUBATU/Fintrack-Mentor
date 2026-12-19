@@ -206,13 +206,13 @@ export default function FinancialReportPreview({
                       <tbody>{transactions.map((transaction) => <tr key={transaction.id}>
                         <td>{formatDate(transaction.date, locale)}</td>
                         <td><span className="font-medium text-gray-900">{transaction.merchant || '-'}</span><small>{fundSourceLabels[transaction.fundSource] || transaction.fundSource}</small></td>
-                        <td>{transaction.category}</td><td>{transaction.paymentMethod}</td>
+                        <td>{transaction.category}{transaction.subcategory ? <small>{transaction.subcategory}</small> : null}</td><td>{transaction.paymentMethod}</td>
                         <td className={`text-right font-semibold ${transaction.transactionType === 'income' ? 'text-green-600' : 'text-red-600'}`}>{transaction.transactionType === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}</td>
                       </tr>)}</tbody>
                     </table>
                   </div>
                   <div className="financial-report-mobile mt-6 space-y-2">{transactions.map((transaction) => <div key={transaction.id} className="rounded-lg border border-gray-200 p-3">
-                    <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-medium text-gray-900">{transaction.merchant || '-'}</p><p className="text-xs text-gray-500">{formatDate(transaction.date, locale)} · {transaction.category}</p></div><p className={`shrink-0 text-sm font-semibold ${transaction.transactionType === 'income' ? 'text-green-600' : 'text-red-600'}`}>{transaction.transactionType === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}</p></div>
+                    <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-medium text-gray-900">{transaction.merchant || '-'}</p><p className="text-xs text-gray-500">{formatDate(transaction.date, locale)} · {transaction.category}{transaction.subcategory ? ` / ${transaction.subcategory}` : ''}</p></div><p className={`shrink-0 text-sm font-semibold ${transaction.transactionType === 'income' ? 'text-green-600' : 'text-red-600'}`}>{transaction.transactionType === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}</p></div>
                     <p className="mt-2 text-xs text-gray-500">{transaction.paymentMethod} · {fundSourceLabels[transaction.fundSource] || transaction.fundSource}</p>
                   </div>)}</div>
                 </>

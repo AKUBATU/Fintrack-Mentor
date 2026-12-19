@@ -11,6 +11,7 @@ class ExpenseBase(BaseModel):
     amount: float = Field(gt=0)
     transaction_type: Literal["income", "expense"] = "expense"
     category: str = Field(min_length=1, max_length=80)
+    subcategory: Optional[str] = Field(default=None, max_length=80)
     payment_method: str = Field(min_length=1, max_length=40)
     fund_source: str = Field(default="bank", min_length=1, max_length=20)
     merchant: str = Field(default="", max_length=120)
@@ -32,6 +33,7 @@ class ExpenseUpdate(BaseModel):
     amount: Optional[float] = Field(default=None, gt=0)
     transaction_type: Optional[Literal["income", "expense"]] = None
     category: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    subcategory: Optional[str] = Field(default=None, max_length=80)
     payment_method: Optional[str] = Field(default=None, min_length=1, max_length=40)
     fund_source: Optional[str] = Field(default=None, min_length=1, max_length=20)
     merchant: Optional[str] = Field(default=None, max_length=120)

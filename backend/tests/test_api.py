@@ -496,6 +496,56 @@ class ApiIntegrationTest(unittest.TestCase):
         self.assertEqual(len(anomalies.json()), 1)
         self.assertEqual(anomalies.json()[0]["amount"], 500000)
 
+    def test_subcategories_are_user_scoped_and_preserve_legacy_transactions(self):
+        first = self.register_and_login("subcategories-first")
+        second = self.register_and_login("subcategories-second")
+
+        created_subcategory = self.client.post(
+            "/api/transaction-subcategories",
+            json={"transaction_type": "expense", "category": "Makan & Minum", "name": "coffee shop"},
+            headers=first,
+        )
+        self.assertEqual(created_subcategory.status_code, 200, created_subcategory.text)
+        self.assertEqual(created_subcategory.json()["name"], "Coffee Shop")
+        self.assertEqual(self.client.get("/api/transaction-subcategories", headers=second).json(), [])
+
+        transaction = self.client.post(
+            "/api/expenses",
+            json={
+                "date": "2026-12-19", "amount": 45000,
+                "category": "Makan & Minum", "subcategory": "Coffee Shop",
+                "payment_method": "QRIS", "fund_source": "bank",
+                "merchant": "Kedai Kopi", "notes": "",
+            },
+            headers=first,
+        )
+        self.assertEqual(transaction.status_code, 200, transaction.text)
+        self.assertEqual(transaction.json()["subcategory"], "Coffee Shop")
+        self.assertEqual(
+            self.client.get("/api/account-data", headers=first).json()["custom_subcategories"][0]["name"],
+            "Coffee Shop",
+        )
+
+        deleted = self.client.delete(
+            f"/api/transaction-subcategories/{created_subcategory.json()['id']}",
+            headers=first,
+        )
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        saved_transaction = self.client.get("/api/expenses", headers=first).json()[0]
+        self.assertEqual(saved_transaction["subcategory"], "Coffee Shop")
+
+        legacy = self.client.post(
+            "/api/expenses",
+            json={
+                "date": "2026-12-18", "amount": 20000,
+                "category": "Makan", "payment_method": "Cash",
+                "fund_source": "cash", "merchant": "Warung", "notes": "",
+            },
+            headers=first,
+        )
+        self.assertEqual(legacy.status_code, 200, legacy.text)
+        self.assertIsNone(legacy.json()["subcategory"])
+
     def test_password_reset_token_is_single_use(self):
         email = "user-reset@example.com"
         registered = self.client.post(

@@ -35,6 +35,7 @@ def to_expense_out(row: Expense):
         amount=row.amount,
         transaction_type=row.transaction_type,
         category=row.category,
+        subcategory=row.subcategory,
         payment_method=row.payment_method,
         fund_source=row.fund_source,
         merchant=row.merchant,

@@ -29,6 +29,24 @@ const compactAmount = (amount: number, locale: string) => new Intl.NumberFormat(
   maximumFractionDigits: amount >= 1_000_000 ? 1 : 0,
 }).format(Math.abs(amount));
 
+const presetSubcategories: Record<string, string[]> = {
+  'Makan': ['Restoran', 'Warung', 'Pesan Antar'],
+  'Minum': ['Coffee Shop', 'Minuman Kemasan', 'Jus & Teh'],
+  'Makan & Minum': ['Restoran', 'Coffee Shop', 'Minuman', 'Groceries'],
+  'Transport': ['BBM', 'Transportasi Online', 'Parkir', 'Tol', 'Transportasi Umum'],
+  'Belanja': ['Kebutuhan Harian', 'Pakaian', 'Elektronik', 'Perawatan Diri'],
+  'Top Up': ['E-Wallet', 'Pulsa', 'Data Internet', 'Saldo Digital'],
+  'Tagihan': ['Listrik', 'Air', 'Internet', 'Telepon', 'Langganan'],
+  'Hiburan': ['Streaming', 'Game', 'Konser', 'Rekreasi'],
+  'Kesehatan': ['Obat', 'Dokter', 'Asuransi', 'Olahraga'],
+  'Pendidikan': ['Kursus', 'Buku', 'Sekolah & Kuliah'],
+  'Gaji': ['Gaji Pokok', 'Tunjangan', 'Lembur'],
+  'Bonus': ['Bonus Kinerja', 'THR', 'Insentif'],
+  'Usaha': ['Penjualan', 'Jasa', 'Proyek'],
+  'Investasi': ['Dividen', 'Bunga', 'Capital Gain'],
+  'Hadiah': ['Hadiah', 'Cashback'],
+};
+
 export default function Expenses() {
   const { locale, t, pick } = useLanguage();
   const { hidden: financialValuesHidden, amount: privateAmount, percentage: privatePercentage } = useFinancialPrivacy();
@@ -49,6 +67,9 @@ export default function Expenses() {
     createFundAccount,
     deleteFundAccount,
     customCategories,
+    customSubcategories,
+    addCustomSubcategory,
+    deleteCustomSubcategory,
   } = useData();
 
   const [showAddExpense, setShowAddExpense] = useState(false);
@@ -81,9 +102,13 @@ export default function Expenses() {
   const [transferDialog, setTransferDialog] = useState(false);
   const [savingFunds, setSavingFunds] = useState(false);
   const [showReportPreview, setShowReportPreview] = useState(false);
+  const [showSubcategoryManager, setShowSubcategoryManager] = useState(false);
+  const [subcategoryName, setSubcategoryName] = useState('');
+  const [savingSubcategory, setSavingSubcategory] = useState(false);
+  const [expandedBudgets, setExpandedBudgets] = useState<Set<string>>(() => new Set());
   const [accountForm, setAccountForm] = useState({ name: '', openingBalance: '' });
   const [transferForm, setTransferForm] = useState({ fromSource: 'bank', toSource: 'cash', amount: '', date: getLocalDateValue(), notes: '' });
-  const anyFinanceDialogOpen = showAddExpense || Boolean(editingExpense) || showAddBudget || Boolean(selectedReceipt) || Boolean(accountDialog) || transferDialog || showReportPreview;
+  const anyFinanceDialogOpen = showAddExpense || Boolean(editingExpense) || showAddBudget || Boolean(selectedReceipt) || Boolean(accountDialog) || transferDialog || showReportPreview || showSubcategoryManager;
   useModalFocusTrap(anyFinanceDialogOpen, '.finance-transaction-overlay, .fixed[role="dialog"]');
 
   useEffect(() => {
@@ -102,6 +127,7 @@ export default function Expenses() {
       setAccountDialog(null);
       setTransferDialog(false);
       setShowReportPreview(false);
+      setShowSubcategoryManager(false);
     };
     window.addEventListener('keydown', closeOnEscape);
 
@@ -180,6 +206,7 @@ export default function Expenses() {
     date: getLocalDateValue(),
     amount: '',
     category: 'Makan',
+    subcategory: '',
     paymentMethod: 'Cash',
     fundSource: 'bank',
     merchant: '',
@@ -199,6 +226,13 @@ export default function Expenses() {
   const budgetCategories = ['Keseluruhan', ...expenseCategories];
   const categories = formData.transactionType === 'income' ? incomeCategories : expenseCategories;
   const paymentMethods = ['Cash', 'QRIS', 'Debit Card', 'Credit Card', 'E-Wallet', 'Transfer Bank'];
+  const customSubcategoriesForCategory = customSubcategories.filter((item) =>
+    item.transactionType === formData.transactionType && item.category === formData.category);
+  const subcategoryOptions = Array.from(new Set([
+    ...(presetSubcategories[formData.category] || []),
+    ...customSubcategoriesForCategory.map((item) => item.name),
+    ...(formData.subcategory ? [formData.subcategory] : []),
+  ])).sort((a, b) => a.localeCompare(b, locale));
 
   // ✅ when editing, prefill form
   useEffect(() => {
@@ -211,6 +245,7 @@ export default function Expenses() {
       date: exp.date,
       amount: String(exp.amount),
       category: exp.category,
+      subcategory: exp.subcategory || '',
       paymentMethod: exp.paymentMethod,
       fundSource: exp.fundSource,
       merchant: exp.merchant,
@@ -270,6 +305,7 @@ export default function Expenses() {
         date: result.date || current.date,
         amount: result.amount != null ? String(result.amount) : current.amount,
         category: result.category || current.category,
+        subcategory: result.category && result.category !== current.category ? '' : current.subcategory,
         paymentMethod: result.payment_method || current.paymentMethod,
         fundSource: (result.payment_method || current.paymentMethod) === 'Cash' ? 'cash' : current.fundSource,
         merchant: result.merchant || current.merchant,
@@ -316,7 +352,7 @@ export default function Expenses() {
       const conf = typeof res?.confidence === 'number' ? res.confidence : 0;
 
       if (predicted) {
-        setFormData(prev => ({ ...prev, category: predicted }));
+        setFormData(prev => ({ ...prev, category: predicted, subcategory: predicted === prev.category ? prev.subcategory : '' }));
         setAutoPred({ category: predicted, confidence: conf });
         toast.success(`Prediksi: ${predicted} (${Math.round(conf * 100)}%)`);
       } else {
@@ -453,20 +489,32 @@ export default function Expenses() {
     };
 
     return budgets.filter((budget) => isBudgetForSelectedPeriod(budget.referenceDate, budget.period)).map((budget) => {
-      const spent = expenses
+      const matchingExpenses = expenses
         .filter((expense) => expense.transactionType === 'expense'
           && (budget.category === 'Keseluruhan' || expense.category === budget.category)
           && (budget.fundSource === 'all' || expense.fundSource === budget.fundSource)
-          && isInCurrentPeriod(expense.date, budget.period))
-        .reduce((sum, expense) => sum + expense.amount, 0);
+          && isInCurrentPeriod(expense.date, budget.period));
+      const spent = matchingExpenses.reduce((sum, expense) => sum + expense.amount, 0);
+      const distribution = Array.from(matchingExpenses.reduce((map, expense) => {
+        const subcategory = expense.subcategory || pick('Belum dikategorikan', 'Uncategorized');
+        const label = budget.category === 'Keseluruhan' ? `${expense.category} / ${subcategory}` : subcategory;
+        map.set(label, (map.get(label) || 0) + expense.amount);
+        return map;
+      }, new Map<string, number>())).sort((a, b) => b[1] - a[1]).map(([name, amount]) => ({
+        name,
+        amount,
+        categoryPercentage: spent > 0 ? (amount / spent) * 100 : 0,
+        budgetPercentage: budget.amount > 0 ? (amount / budget.amount) * 100 : 0,
+      }));
       return {
         ...budget,
         spent,
         remaining: budget.amount - spent,
         percentage: budget.amount > 0 ? (spent / budget.amount) * 100 : 0,
+        subcategoryBreakdown: distribution,
       };
     });
-  }, [budgetDate, budgets, expenses]);
+  }, [budgetDate, budgets, expenses, pick]);
 
   const budgetDateLabel = new Date(`${budgetDate}T00:00:00`).toLocaleDateString(locale, {
     day: 'numeric',
@@ -485,6 +533,34 @@ export default function Expenses() {
     ['all', 'Semua saldo'],
     ...fundAccounts.map((account) => [account.source, account.name]),
   ]);
+
+  const handleAddSubcategory = async () => {
+    const name = subcategoryName.trim();
+    if (!name) return toast.error(pick('Nama subkategori wajib diisi', 'Subcategory name is required'));
+    setSavingSubcategory(true);
+    try {
+      await addCustomSubcategory(formData.transactionType, formData.category, name);
+      setFormData((current) => ({ ...current, subcategory: name.replace(/\s+/g, ' ').trim().replace(/\b\w/g, (character) => character.toUpperCase()) }));
+      setSubcategoryName('');
+      toast.success(pick('Subkategori berhasil ditambahkan', 'Subcategory added'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pick('Subkategori gagal ditambahkan', 'Unable to add subcategory'));
+    } finally {
+      setSavingSubcategory(false);
+    }
+  };
+
+  const handleDeleteSubcategory = async (id: string) => {
+    if (!window.confirm(pick('Hapus subkategori ini? Transaksi lama tidak akan ikut terhapus.', 'Delete this subcategory? Existing transactions will remain.'))) return;
+    try {
+      const deleted = customSubcategories.find((item) => item.id === id);
+      await deleteCustomSubcategory(id);
+      if (deleted?.name === formData.subcategory) setFormData((current) => ({ ...current, subcategory: '' }));
+      toast.success(pick('Subkategori dihapus', 'Subcategory deleted'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pick('Subkategori gagal dihapus', 'Unable to delete subcategory'));
+    }
+  };
 
   const handleAddExpense = async () => {
     if (!formData.amount || !formData.merchant) {
@@ -508,6 +584,7 @@ export default function Expenses() {
         date: formData.date,
         amount: amountNum,
         category: formData.category,
+        subcategory: formData.subcategory || undefined,
         paymentMethod: formData.paymentMethod,
         fundSource: formData.fundSource,
         merchant: formData.merchant,
@@ -531,6 +608,7 @@ export default function Expenses() {
         date: getLocalDateValue(),
         amount: '',
         category: 'Makan',
+        subcategory: '',
         paymentMethod: 'Cash',
         fundSource: 'bank',
         merchant: '',
@@ -557,6 +635,7 @@ export default function Expenses() {
         date: formData.date,
         amount: amountNum,
         category: formData.category,
+        subcategory: formData.subcategory || undefined,
         paymentMethod: formData.paymentMethod,
         fundSource: formData.fundSource,
         merchant: formData.merchant,
@@ -668,8 +747,8 @@ export default function Expenses() {
 
   return (
     <div className="space-y-6">
-      {(savingExpense || savingBudget || receiptScanning || savingFunds) && (
-        <ProcessingOverlay message={savingFunds ? 'Sedang menyimpan saldo…' : receiptScanning ? 'Sedang membaca struk…' : savingBudget ? 'Sedang menyimpan budget…' : editingExpense ? 'Sedang menyimpan perubahan…' : 'Sedang menyimpan transaksi…'} />
+      {(savingExpense || savingBudget || receiptScanning || savingFunds || savingSubcategory) && (
+        <ProcessingOverlay message={savingSubcategory ? 'Sedang menyimpan subkategori…' : savingFunds ? 'Sedang menyimpan saldo…' : receiptScanning ? 'Sedang membaca struk…' : savingBudget ? 'Sedang menyimpan budget…' : editingExpense ? 'Sedang menyimpan perubahan…' : 'Sedang menyimpan transaksi…'} />
       )}
       {/* Header */}
       <div className="finance-page-header">
@@ -912,6 +991,32 @@ export default function Expenses() {
                       {isOverBudget && <AlertTriangle className="inline-block w-3.5 h-3.5 ml-1" />}
                     </span>
                   </div>
+                  <div className="finance-budget-breakdown">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedBudgets((current) => {
+                        const next = new Set(current);
+                        if (next.has(budget.id)) next.delete(budget.id);
+                        else next.add(budget.id);
+                        return next;
+                      })}
+                      aria-expanded={expandedBudgets.has(budget.id)}
+                    >
+                      <span>{pick('Distribusi subkategori', 'Subcategory distribution')} ({budget.subcategoryBreakdown.length})</span>
+                      <ChevronDown className={`h-4 w-4 transition-transform ${expandedBudgets.has(budget.id) ? 'rotate-180' : ''}`} />
+                    </button>
+                    {expandedBudgets.has(budget.id) && (
+                      <div className="finance-budget-breakdown-list">
+                        {budget.subcategoryBreakdown.length > 0 ? budget.subcategoryBreakdown.map((item) => (
+                          <div key={item.name} className="finance-budget-breakdown-row">
+                            <div><span>{item.name}</span><strong>{privateAmount(formatCurrency(item.amount))}</strong></div>
+                            <div className="finance-budget-breakdown-track"><i style={{ width: financialValuesHidden ? '0%' : `${Math.min(item.categoryPercentage, 100)}%` }} /></div>
+                            <small><span>{privatePercentage(`${Math.round(item.categoryPercentage)}%`)} {pick('dari pengeluaran', 'of spending')}</span><span>{privatePercentage(`${Math.round(item.budgetPercentage)}%`)} {pick('dari budget', 'of budget')}</span></small>
+                          </div>
+                        )) : <p>{pick('Belum ada transaksi pada periode ini.', 'No transactions in this period yet.')}</p>}
+                      </div>
+                    )}
+                  </div>
                   <div className="flex justify-end gap-2 pt-3 border-t border-gray-200">
                     <button
                       type="button"
@@ -996,7 +1101,7 @@ export default function Expenses() {
                         <div className="flex justify-between gap-4 p-3 border-b border-gray-200"><span className="text-sm text-gray-500">Tanggal</span><span className="text-sm font-medium text-gray-900">{formData.date || '-'}</span></div>
                         <div className="flex justify-between gap-4 p-3 border-b border-gray-200"><span className="text-sm text-gray-500">Total</span><span className="text-sm font-semibold text-red-600">{formData.amount ? formatCurrency(Number(formData.amount)) : '-'}</span></div>
                         <div className="flex justify-between gap-4 p-3 border-b border-gray-200"><span className="text-sm text-gray-500">Pembayaran</span><span className="text-sm font-medium text-gray-900">{formData.paymentMethod || '-'}</span></div>
-                        <div className="flex justify-between gap-4 p-3"><span className="text-sm text-gray-500">Kategori</span><span className="text-sm font-medium text-gray-900">{formData.category || '-'}</span></div>
+                        <div className="flex justify-between gap-4 p-3"><span className="text-sm text-gray-500">Kategori</span><span className="text-sm font-medium text-gray-900 text-right">{formData.category || '-'}{formData.subcategory ? ` / ${formData.subcategory}` : ''}</span></div>
                       </div>
                       <button type="button" onClick={() => setEntryMode('manual')} className="w-full px-3 py-2 text-sm text-blue-600 bg-white border border-blue-200 rounded-lg hover:bg-blue-50">Perbaiki hasil scan</button>
                       <details className="p-3 bg-white border border-gray-200 rounded-lg text-sm text-gray-700">
@@ -1015,7 +1120,7 @@ export default function Expenses() {
                   <button
                     type="button"
                     onClick={() => {
-                      setFormData({ ...formData, transactionType: 'expense', category: 'Makan' });
+                      setFormData({ ...formData, transactionType: 'expense', category: 'Makan', subcategory: '' });
                       setAutoPred(null);
                     }}
                     className={`finance-type-option min-w-0 px-2 py-2.5 rounded-lg border text-sm font-medium ${formData.transactionType === 'expense' ? 'finance-type-expense-active bg-red-50 border-red-400 text-red-700' : 'bg-white border-gray-200 text-gray-600'}`}
@@ -1025,7 +1130,7 @@ export default function Expenses() {
                   <button
                     type="button"
                     onClick={() => {
-                      setFormData({ ...formData, transactionType: 'income', category: 'Gaji' });
+                      setFormData({ ...formData, transactionType: 'income', category: 'Gaji', subcategory: '' });
                       setAutoPred(null);
                     }}
                     className={`finance-type-option min-w-0 px-2 py-2.5 rounded-lg border text-sm font-medium ${formData.transactionType === 'income' ? 'finance-type-income-active bg-green-50 border-green-400 text-green-700' : 'bg-white border-gray-200 text-gray-600'}`}
@@ -1089,17 +1194,28 @@ export default function Expenses() {
                       </button>
                     )}
                   </div>
-                  <select value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })} className="w-full min-w-0 px-2.5 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                  <select value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value, subcategory: '' })} className="w-full min-w-0 px-2.5 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                     {categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                   </select>
                   {autoPred && <p className="mt-1 text-[11px] text-gray-500">Akurasi {Math.round(autoPred.confidence * 100)}%</p>}
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Metode</label>
-                  <select value={formData.paymentMethod} onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })} className="w-full min-w-0 px-2.5 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-                    {paymentMethods.map(method => <option key={method} value={method}>{method}</option>)}
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label className="text-sm font-medium text-gray-700">Subkategori</label>
+                    <button type="button" onClick={() => setShowSubcategoryManager(true)} className="text-xs font-medium text-blue-600">Kelola</button>
+                  </div>
+                  <select value={formData.subcategory} onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })} className="w-full min-w-0 px-2.5 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    <option value="">{pick('Belum dikategorikan', 'Uncategorized')}</option>
+                    {subcategoryOptions.map((subcategory) => <option key={subcategory} value={subcategory}>{subcategory}</option>)}
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Metode</label>
+                <select value={formData.paymentMethod} onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })} className="w-full min-w-0 px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                  {paymentMethods.map(method => <option key={method} value={method}>{method}</option>)}
+                </select>
               </div>
 
               <div>
@@ -1242,6 +1358,27 @@ export default function Expenses() {
         </div>
       )}
 
+      {showSubcategoryManager && (
+        <div className="finance-transaction-overlay fixed inset-0 flex items-end sm:items-center justify-center z-[60] p-0 sm:p-4" style={{ backgroundColor: 'rgba(17, 24, 39, 0.22)', backdropFilter: 'blur(7px)', WebkitBackdropFilter: 'blur(7px)' }} role="dialog" aria-modal="true" aria-labelledby="subcategory-dialog-title">
+          <div className="finance-transaction-dialog finance-subcategory-dialog bg-white rounded-t-2xl sm:rounded-xl max-w-md w-full max-h-[min(40rem,92dvh)] flex flex-col overflow-hidden">
+            <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-4 py-4 sm:px-6">
+              <div><h3 id="subcategory-dialog-title" className="text-lg font-bold text-gray-900">{pick('Kelola Subkategori', 'Manage Subcategories')}</h3><p className="mt-1 text-sm text-gray-500">{formData.category}</p></div>
+              <button type="button" onClick={() => setShowSubcategoryManager(false)} className="p-2 text-gray-500 rounded-lg hover:bg-gray-100" aria-label={pick('Tutup', 'Close')}><X className="h-4 w-4" /></button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+              <div className="finance-subcategory-create">
+                <label htmlFor="new-subcategory">{pick('Subkategori baru', 'New subcategory')}</label>
+                <div><input id="new-subcategory" value={subcategoryName} onChange={(event) => setSubcategoryName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void handleAddSubcategory(); } }} maxLength={80} placeholder={pick('Contoh: Sarapan', 'Example: Breakfast')} /><button type="button" onClick={() => void handleAddSubcategory()} disabled={savingSubcategory || !subcategoryName.trim()}><Plus className="h-4 w-4" />{pick('Tambah', 'Add')}</button></div>
+              </div>
+              <div className="finance-subcategory-groups">
+                {(presetSubcategories[formData.category] || []).length > 0 && <section><h4>{pick('Bawaan FinTrack', 'FinTrack defaults')}</h4>{(presetSubcategories[formData.category] || []).map((name) => <div key={name}><span>{name}</span><small>{pick('Bawaan', 'Default')}</small></div>)}</section>}
+                <section><h4>{pick('Buatan Anda', 'Your subcategories')}</h4>{customSubcategoriesForCategory.length > 0 ? customSubcategoriesForCategory.map((item) => <div key={item.id}><button type="button" className="finance-subcategory-select" onClick={() => { setFormData((current) => ({ ...current, subcategory: item.name })); setShowSubcategoryManager(false); }}>{item.name}</button><button type="button" onClick={() => void handleDeleteSubcategory(item.id)} className="finance-subcategory-delete" aria-label={`${pick('Hapus', 'Delete')} ${item.name}`}><Trash2 className="h-4 w-4" /></button></div>) : <p>{pick('Belum ada subkategori tambahan.', 'No custom subcategories yet.')}</p>}</section>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {accountDialog && (
         <div className="finance-transaction-overlay fixed inset-0 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4" style={{ backgroundColor: 'rgba(17, 24, 39, 0.22)', backdropFilter: 'blur(7px)', WebkitBackdropFilter: 'blur(7px)' }} role="dialog" aria-modal="true" aria-labelledby="account-dialog-title">
           <div className="finance-transaction-dialog bg-white rounded-t-2xl sm:rounded-xl max-w-md w-full p-4 sm:p-6">
@@ -1319,6 +1456,7 @@ export default function Expenses() {
                     <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded-full">
                       {expense.category}
                     </span>
+                    {expense.subcategory && <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">{expense.subcategory}</span>}
                     <span className={`px-2 py-0.5 text-xs rounded-full ${expense.transactionType === 'income' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                       {expense.transactionType === 'income' ? 'Pemasukan' : 'Pengeluaran'}
                     </span>
