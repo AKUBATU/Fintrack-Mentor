@@ -290,7 +290,7 @@ export default function Dashboard() {
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div
                   className={`h-2 rounded-full ${metrics.budgetUsage > 90 ? 'bg-red-500' : 'bg-blue-500'}`}
-                  style={{ width: financialValuesHidden ? '0%' : `${Math.min(metrics.budgetUsage, 100)}%` }}
+                  style={{ width: `${Math.min(metrics.budgetUsage, 100)}%` }}
                 />
               </div>
               <p className="text-xs text-gray-500 mt-1">{pick('Terpakai', 'Used')} {privateAmount(formatCurrency(metrics.budgetSpent))} ({privatePercentage(`${metrics.budgetUsage.toFixed(1)}%`)})</p>
@@ -406,7 +406,7 @@ export default function Dashboard() {
         {/* Expense by Category */}
         <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
           <div className="mb-4"><h3 className="font-semibold text-gray-900">{pick('Komposisi pengeluaran', 'Expense Breakdown')}</h3><p className="text-xs text-gray-500 mt-0.5">{pick('Berdasarkan transaksi', 'Based on transactions in')} {selectedMonthLabel}</p></div>
-          {accountDataLoading || financialValuesHidden ? <p className="text-sm text-gray-500">{accountDataLoading ? t('common.loading') : pick('Nominal disembunyikan', 'Amounts hidden')}</p> : expenseByCategory.length > 0 ? (
+          {accountDataLoading ? <p className="text-sm text-gray-500">{t('common.loading')}</p> : expenseByCategory.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
               <RechartsPie>
                 <Pie
@@ -421,7 +421,7 @@ export default function Dashboard() {
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(value) => privateAmount(formatCurrency(Number(value)))} />
+                <Tooltip labelStyle={{ display: 'none' }} formatter={(value) => privateAmount(formatCurrency(Number(value)))} />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
               </RechartsPie>
             </ResponsiveContainer>

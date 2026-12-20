@@ -60,20 +60,20 @@ export default function DashboardActivity({ today, month, monthLabel }: {
           </div>
         </div>
         <p className="text-xs text-gray-500">{daily ? days[0].date + ' – ' + days[6].date : monthLabel}</p>
-        {accountDataLoading || hidden || !total ? (
-          <p className="text-sm text-gray-500 mt-4">{accountDataLoading ? t('common.loading') : hidden ? pick('Nominal disembunyikan', 'Amounts hidden') : pick('Belum ada pengeluaran pada periode ini', 'No expenses in this period')}</p>
+        {accountDataLoading || !total ? (
+          <p className="text-sm text-gray-500 mt-4">{accountDataLoading ? t('common.loading') : pick('Belum ada pengeluaran pada periode ini', 'No expenses in this period')}</p>
         ) : <>
-          <strong className="activity-total text-gray-900">{formatCurrency(total)}</strong>
-          <p className="text-xs text-gray-500 mb-4">{pick('Tertinggi', 'Highest')} · {peak.label}{daily && ', ' + peak.date} · {formatCurrency(peak.amount)}</p>
+          <strong className="activity-total text-gray-900">{amount(formatCurrency(total))}</strong>
+          <p className="text-xs text-gray-500 mb-4">{pick('Tertinggi', 'Highest')} · {peak.label}{daily && ', ' + peak.date} · {amount(formatCurrency(peak.amount))}</p>
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={trend} accessibilityLayer margin={{ left: 0, right: 0 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 4" strokeOpacity={0.35} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} interval={0} fontSize={11}
                 tickFormatter={(label: string) => daily ? label : label.replace(/.* /, pick('M', 'W'))} />
-              <YAxis width={46} axisLine={false} tickLine={false} fontSize={11} tickFormatter={n => compact.format(n)} />
+              <YAxis width={46} axisLine={false} tickLine={false} fontSize={11} tickFormatter={n => hidden ? '' : compact.format(n)} />
               <Tooltip cursor={{ fill: '#94a3b820' }} contentStyle={{ color: '#172033', borderRadius: 8 }}
                 labelFormatter={(label, items) => daily ? items[0]?.payload.date : label}
-                formatter={value => [formatCurrency(Number(value)), pick('Pengeluaran', 'Expense')]} />
+                formatter={value => [amount(formatCurrency(Number(value))), pick('Pengeluaran', 'Expense')]} />
               <Bar dataKey="amount" maxBarSize={36} radius={[5, 5, 0, 0]} isAnimationActive={false}>
                 {trend.map(item => <Cell key={item.key} fill={item === peak ? '#2563eb' : '#83b5fa'} />)}
               </Bar>
