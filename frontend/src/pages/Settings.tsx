@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BadgeCheck, ChartNoAxesCombined, Download, KeyRound, LoaderCircle, PiggyBank, Plus, ReceiptText, Save, ShieldCheck, Trash2, UserRound, WalletCards } from 'lucide-react';
+import { ArrowRight, BadgeCheck, ChartNoAxesCombined, Download, KeyRound, LogOut, LoaderCircle, PiggyBank, Plus, ReceiptText, Save, ShieldCheck, Trash2, UserRound, WalletCards } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
@@ -113,6 +113,9 @@ export default function Settings() {
           <Link to="/forgot-password" className="inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
             <KeyRound className="w-4 h-4" /> {pick('Ganti password', 'Change password')}
           </Link>
+          <button type="button" onClick={logout} className="lg:hidden inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600">
+            <LogOut className="w-4 h-4" /> {t('common.logout')}
+          </button>
         </div>
       </section>
 

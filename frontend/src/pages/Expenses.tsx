@@ -1,3 +1,4 @@
+import { newestFirst } from '../utils/transactionOrder';
 import { useEffect, useMemo, useState } from 'react';
 import { useData, type RecurringTransactionInput } from '../contexts/DataContext';
 import { Plus, Trash2, Download, AlertTriangle, Camera, Search, X, WalletCards, CalendarDays, Pencil, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, ArrowRightLeft, Landmark, Banknote, ReceiptText, TrendingUp, Repeat2, CheckCircle2, PauseCircle, PlayCircle } from 'lucide-react';
@@ -101,7 +102,7 @@ export default function Expenses() {
   const [selectedReceipt, setSelectedReceipt] = useState<string | null>(null);
   const [historyType, setHistoryType] = useState<'all' | 'income' | 'expense'>('all');
   const [historySearch, setHistorySearch] = useState('');
-  const [historyDate, setHistoryDate] = useState(getLocalDateValue);
+  const [historyDate, setHistoryDate] = useState(() => location.hash === '#finance-history' ? '' : getLocalDateValue());
   const [summaryMode, setSummaryMode] = useState<'all' | 'daily'>('all');
   const [summarySource, setSummarySource] = useState('all');
   const [summaryDate, setSummaryDate] = useState(getLocalDateValue);
@@ -119,6 +120,7 @@ export default function Expenses() {
     .filter(item => scheduleFilter === 'all' || item.isActive === (scheduleFilter === 'active'))
     .sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.nextDueDate.localeCompare(b.nextDueDate));
   useEffect(() => {
+    if (location.hash === '#finance-history') document.getElementById('finance-history')?.scrollIntoView();
     if (location.hash === '#recurring') document.getElementById('recurring')?.scrollIntoView();
   }, [location]);
 
@@ -371,15 +373,15 @@ export default function Expenses() {
   const filteredTransactions = useMemo(() => {
     const search = historySearch.trim().toLowerCase();
     return expenses.filter((transaction) => {
-      const matchesDate = transaction.date === historyDate;
+      const matchesDate = !historyDate || transaction.date === historyDate;
       const matchesType = historyType === 'all' || transaction.transactionType === historyType;
       const matchesSearch = !search || [transaction.merchant, transaction.category, transaction.notes]
         .some((value) => value?.toLowerCase().includes(search));
       return matchesDate && matchesType && matchesSearch;
-    });
+    }).sort(newestFirst);
   }, [expenses, historyDate, historySearch, historyType]);
 
-  const selectedHistoryDateLabel = new Date(`${historyDate}T00:00:00`).toLocaleDateString(locale, {
+  const selectedHistoryDateLabel = historyDate && new Date(`${historyDate}T00:00:00`).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -1586,19 +1588,19 @@ export default function Expenses() {
         <div className="p-6">
           <div className="finance-history-header">
             <div>
-              <h3 className="font-semibold text-gray-900">Transaksi {historyDate === getLocalDateValue() ? 'Hari Ini' : selectedHistoryDateLabel}</h3>
-              <p className="text-sm text-gray-500">{filteredTransactions.length} transaksi ditemukan</p>
+              <h3 className="font-semibold text-gray-900">{!historyDate ? pick('Semua transaksi', 'All transactions') : historyDate === getLocalDateValue() ? pick('Transaksi Hari Ini', 'Today’s transactions') : selectedHistoryDateLabel}</h3>
+              <p className="text-sm text-gray-500">{filteredTransactions.length} {pick('transaksi ditemukan', 'transactions found')} · <button type="button" className="text-blue-600 font-medium" onClick={() => setHistoryDate(historyDate ? '' : getLocalDateValue())}>{historyDate ? pick('Semua tanggal', 'All dates') : pick('Hari ini', 'Today')}</button></p>
             </div>
             <div className="finance-history-tools">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="Cari transaksi..." className="w-full sm:w-56 pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" />
+                <input value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder={pick('Cari transaksi...', 'Search transactions...')} className="w-full sm:w-56 pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" />
               </div>
               <div className="finance-history-date relative">
                 <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <input
                   type="date"
-                  aria-label="Filter transaksi berdasarkan tanggal"
+                  aria-label={pick('Filter transaksi berdasarkan tanggal', 'Filter transactions by date')}
                   value={historyDate}
                   onChange={(event) => setHistoryDate(event.target.value || getLocalDateValue())}
                   className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
@@ -1606,9 +1608,9 @@ export default function Expenses() {
               </div>
               <div className="relative">
                 <select value={historyType} onChange={(event) => setHistoryType(event.target.value as typeof historyType)} className="finance-history-type pl-3 pr-10 py-2 border border-gray-200 rounded-lg text-sm bg-white">
-                  <option value="all">Semua jenis</option>
-                  <option value="income">Pemasukan</option>
-                  <option value="expense">Pengeluaran</option>
+                  <option value="all">{pick('Semua jenis', 'All types')}</option>
+                  <option value="income">{pick('Pemasukan', 'Income')}</option>
+                  <option value="expense">{pick('Pengeluaran', 'Expenses')}</option>
                 </select>
                 <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               </div>
@@ -1680,7 +1682,7 @@ export default function Expenses() {
               <div className="finance-history-empty">
                 <div className="finance-history-empty-icon"><CalendarDays className="w-5 h-5" /></div>
                 <p className="font-medium text-gray-700">Belum ada transaksi</p>
-                <p className="text-sm text-gray-500 mt-1">Tidak ada transaksi pada {selectedHistoryDateLabel}</p>
+                <p className="text-sm text-gray-500 mt-1">{historyDate ? pick('Tidak ada transaksi pada ', 'No transactions on ') + selectedHistoryDateLabel : pick('Tidak ada hasil', 'No results')}</p>
               </div>
             )}
           </div>
@@ -1702,7 +1704,7 @@ export default function Expenses() {
         <FinancialReportPreview
           allTransactions={expenses}
           budgets={budgets}
-          initialDate={historyDate}
+          initialDate={historyDate || getLocalDateValue()}
           fundSourceLabels={fundSourceLabels}
           onClose={() => setShowReportPreview(false)}
           onDownloadCsv={handleExportCSV}

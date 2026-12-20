@@ -1,15 +1,11 @@
+import DashboardActivity from '../components/DashboardActivity'
 import { useEffect, useMemo, useState } from 'react'
 import { useData } from '../contexts/DataContext'
 import { TrendingUp, TrendingDown, Wallet, PieChart, AlertCircle, CalendarDays, Sparkles, Plus, ArrowRight, CalendarClock } from 'lucide-react'
 import {
-  BarChart,
-  Bar,
   PieChart as RechartsPie,
   Pie,
   Cell,
-  XAxis,
-  YAxis,
-  CartesianGrid,
   Tooltip,
   Legend,
   ResponsiveContainer,
@@ -230,18 +226,6 @@ export default function Dashboard() {
     }))
   }, [monthlyExpenses])
 
-  // Weekly totals keep a full month readable without squeezing 28–31 bars.
-  const expenseTrend = useMemo(() => {
-    const weeks = Array.from({ length: 5 }, (_, index) => ({ date: `${pick('Minggu', 'Week')} ${index + 1}`, amount: 0 }))
-    monthlyExpenses.forEach((expense) => {
-      if (expense.transactionType === 'income') return
-      const day = Number(expense.date.slice(8, 10))
-      const weekIndex = Math.min(4, Math.floor((day - 1) / 7))
-      weeks[weekIndex].amount += expense.amount
-    })
-    return weeks
-  }, [monthlyExpenses, pick])
-
   const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899']
   const activeHoldings = useMemo(() => (holdings ?? []).filter((holding) => Number(holding.marketValue) > 0), [holdings])
   const activeOtherAssets = useMemo(() => investmentAssets.filter((asset) => Number(asset.market_value) > 0), [investmentAssets])
@@ -371,6 +355,8 @@ export default function Dashboard() {
 
       </div>
 
+      <DashboardActivity key={selectedMonth} today={currentDateValue} month={selectedMonth} monthLabel={selectedMonthLabel} />
+
       <FinancialInsights month={selectedMonth} today={currentDateValue}
         budget={metrics.totalBudget > 0 ? {
           category: metrics.budgetCategory, source: fundSourceLabels[metrics.budgetSource],
@@ -417,22 +403,6 @@ export default function Dashboard() {
 
       {/* Charts Row */}
       <div className="dashboard-charts grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Expense Trend */}
-        <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-          <div className="mb-4"><h3 className="font-semibold text-gray-900">{pick('Tren pengeluaran', 'Expense Trend')}</h3><p className="text-xs text-gray-500 mt-0.5">{pick('Per minggu', 'Weekly')} · {selectedMonthLabel}</p></div>
-          {accountDataLoading || financialValuesHidden || !expenseByCategory.length ? (
-            <p className="text-sm text-gray-500">{accountDataLoading ? t('common.loading') : financialValuesHidden ? pick('Nominal disembunyikan', 'Amounts hidden') : pick('Belum ada data pengeluaran', 'No expense data yet')}</p>
-          ) : <ResponsiveContainer width="100%" height={250}>
-            <BarChart data={expenseTrend}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip formatter={(value) => privateAmount(formatCurrency(Number(value)))} />
-              <Bar dataKey="amount" fill="#3B82F6" />
-            </BarChart>
-          </ResponsiveContainer>}
-        </div>
-
         {/* Expense by Category */}
         <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
           <div className="mb-4"><h3 className="font-semibold text-gray-900">{pick('Komposisi pengeluaran', 'Expense Breakdown')}</h3><p className="text-xs text-gray-500 mt-0.5">{pick('Berdasarkan transaksi', 'Based on transactions in')} {selectedMonthLabel}</p></div>
@@ -459,7 +429,6 @@ export default function Dashboard() {
             <p className="text-sm text-gray-500">{pick('Belum ada data pengeluaran', 'No expense data yet')}</p>
           )}
         </div>
-      </div>
 
       {/* Investment Summary */}
       <div className="dashboard-investment-summary bg-white rounded-xl shadow-sm p-6 border border-gray-200">
@@ -490,6 +459,7 @@ export default function Dashboard() {
           ))}
           {portfolioLoading ? <p role="status">{t('common.loading')}</p> : activeAssetCount === 0 && <div className="dashboard-empty-state"><p>{pick('Belum ada instrumen investasi aktif.', 'No active investment instruments yet.')}</p><Link to="/portfolio">{pick('Tambahkan instrumen', 'Add an instrument')}</Link></div>}
         </div>
+      </div>
       </div>
 
       {showMonthlyWrap && <MonthlyWrap monthKey={previousMonth} userName={user?.name} expenses={expenses} budgets={budgets} stockTransactions={stockTransactions} dividends={dividends} onClose={closeMonthlyWrap} onOpenReport={openPreviousReport} />}

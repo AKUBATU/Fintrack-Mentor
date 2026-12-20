@@ -2439,12 +2439,6 @@ button:disabled { cursor: not-allowed; }
   box-shadow: 10px 0 35px rgba(15, 23, 42, .035);
 }
 
-.app-sidebar-backdrop {
-  background: rgba(241, 245, 249, .28);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
 .app-brand {
   min-height: 84px;
   border-bottom-color: #edf1f7;
@@ -2534,7 +2528,7 @@ button:disabled { cursor: not-allowed; }
   background: white;
 }
 .app-icon-button:hover { color: #2563eb; border-color: #bfdbfe; background: #eff6ff; }
-.app-mobile-navigation { display: none; }
+.mobile-profile, .app-mobile-navigation { display: none; }
 .theme-toggle { flex: 0 0 auto; }
 .auth-theme-toggle {
   position: absolute;
@@ -2564,7 +2558,7 @@ html.dark { color-scheme: dark; background: #080d18; }
   background: rgba(15, 23, 42, .98);
   box-shadow: 10px 0 35px rgba(0, 0, 0, .2);
 }
-.dark .app-sidebar-backdrop { background: rgba(2, 6, 23, .48); }
+
 .dark .app-brand { border-bottom-color: #253044; }
 .dark .app-sidebar .text-gray-900,
 .dark .app-topbar .text-gray-900 { color: #f1f5f9; }
@@ -3019,6 +3013,30 @@ html.dark { color-scheme: dark; background: #080d18; }
 }
 
 /* Chat Mentor */
+#finance-history { scroll-margin-top: 6rem; }
+.dashboard-activity > section { min-width: 0; scroll-margin-top: 6rem; }
+.dashboard-charts .dashboard-holding-row { flex-wrap: wrap; overflow-wrap: anywhere; }
+.dashboard-charts .dashboard-holding-value { max-width: 100%; margin-left: auto; }
+.dashboard-activity .dashboard-section-heading { align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.trend-switch { display: flex; padding: 3px; background: #f1f5f9; border-radius: .65rem; }
+.trend-switch button { padding: .52rem .7rem; font-size: .8rem; font-weight: 600; color: #475569; border-radius: .5rem; }
+.trend-switch button[aria-pressed="true"] { background: white; color: #1d4ed8; box-shadow: 0 1px 3px #0f172a18; }
+.dark .trend-switch { background: #1e293b; }
+.dark .trend-switch button { color: #cbd5e1; }
+.dark .trend-switch button[aria-pressed="true"] { background: #334155; color: #bfdbfe; }
+.dark .dashboard-activity .recharts-cartesian-axis-tick-value { fill: #aab9cc; }
+.dark .dashboard-section-heading > a { color: #93c5fd; }
+.activity-total { display: block; font-size: 1.45rem; margin: .2rem 0; overflow-wrap: anywhere; }
+.recent-entry { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .7rem; font-size: .875rem; padding: .7rem 0; overflow-wrap: anywhere; }
+.recent-entry + .recent-entry { border-top: 1px solid #94a3b833; }
+.recent-entry svg { width: 2.1rem; height: 2.1rem; padding: .5rem; border-radius: .65rem; }
+.recent-entry strong { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; max-width: 12rem; }
+@media (max-width: 480px) {
+  .recent-entry { gap: .5rem; font-size: .81rem; }
+  .recent-entry strong { max-width: 8rem; }
+  .trend-switch { justify-content: stretch; width: 100%; }
+  .trend-switch button { flex: 1; min-height: 2.5rem; }
+}
 .dashboard-charts > div { min-width: 0; overflow: hidden; }
 .ft-insights { display: grid; grid-template-columns: minmax(0,1fr); }
 .ft-insights > section, #recurring .ft-forecast { min-width: 0; overflow-wrap: anywhere; padding: 1.2rem; font-size: .875rem; }
@@ -3385,7 +3403,18 @@ html.dark { color-scheme: dark; background: #080d18; }
 .dark .mentor-composer { border-color: #3b475b; background: #0f172a; }
 .dark .mentor-composer textarea { background: transparent; }
 
-@media (max-width: 767px) {
+@media (width < 64rem) {
+  .app-sidebar { display: none; }
+  .mobile-profile {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 50%;
+    font-weight: 600;
+    color: white;
+  }
+  .mobile-profile[aria-current] { outline: 2px solid #60a5fa; outline-offset: 2px; }
   .app-topbar { min-height: 66px; }
   .app-topbar-inner { padding: .875rem 1rem; }
   .app-topbar-meta, .app-topbar-subtitle { display: none; }
@@ -3417,17 +3446,33 @@ html.dark { color-scheme: dark; background: #080d18; }
     flex-direction: column;
     border-radius: .75rem;
     color: #64748b;
-    font-size: .62rem;
+    font-size: .67rem;
     font-weight: 600;
   }
   .app-mobile-nav-link svg { width: 1.2rem; height: 1.2rem; }
   .app-mobile-nav-link span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .app-mobile-nav-link.is-active { color: #1d4ed8; background: #eff6ff; }
-  .app-mobile-nav-link.is-action { color: white; background: #2563eb; }
+  .app-mobile-nav-link.is-action svg {
+    width: 2.85rem;
+    height: 2.85rem;
+    padding: .65rem;
+    margin-top: -.8rem;
+    border-radius: 50%;
+    color: white;
+    background: #2563eb;
+    box-shadow: 0 3px 8px #2563eb30;
+  }
+  .app-mobile-nav-link.is-action { color: #1d4ed8; }
+  .app-mobile-nav-link.is-active svg { stroke-width: 2.5; }
+  .app-shell:has(main :is(input, textarea, [contenteditable]):focus) .app-mobile-navigation,
+  .app-shell:has([role="dialog"]) .app-mobile-navigation { display: none; }
   .dark .app-mobile-navigation { border-color: #334155; background: rgba(15, 23, 42, .96); box-shadow: 0 12px 34px rgba(0,0,0,.35); }
   .dark .app-mobile-nav-link { color: #94a3b8; }
   .dark .app-mobile-nav-link.is-active { color: #bfdbfe; background: #172554; }
-  .dark .app-mobile-nav-link.is-action { color: white; background: #2563eb; }
+  .dark .app-mobile-nav-link.is-action { color: #bfdbfe; }
+}
+
+@media (max-width: 767px) {
   .app-main h1 { font-size: 1.45rem; }
   .app-main > * { min-width: 0; }
   .app-main form,
