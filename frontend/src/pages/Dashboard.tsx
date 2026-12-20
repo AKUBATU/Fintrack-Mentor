@@ -24,6 +24,7 @@ import FinancialReportPreview from '../components/FinancialReportPreview'
 import { downloadTransactionsCsv } from '../utils/exportTransactionsCsv'
 import { useModalFocusTrap } from '../utils/useModalFocusTrap'
 import FinancialPrivacyToggle from '../components/FinancialPrivacyToggle'
+import FinancialInsights from '../components/FinancialInsights'
 import { useFinancialPrivacy } from '../contexts/FinancialPrivacyContext'
 
 const getLocalDateValue = () => {
@@ -210,6 +211,7 @@ export default function Dashboard() {
       budgetUsage,
       budgetPeriodLabel,
       budgetCategory: activeBudget?.category ?? '',
+      budgetSource: activeBudget?.fundSource,
     }
   }, [monthlyExpenses, holdings, budgets, investmentAssets, selectedMonth, selectedMonthLabel])
 
@@ -369,6 +371,12 @@ export default function Dashboard() {
 
       </div>
 
+      <FinancialInsights month={selectedMonth} today={currentDateValue}
+        budget={metrics.totalBudget > 0 ? {
+          category: metrics.budgetCategory, source: fundSourceLabels[metrics.budgetSource],
+          usage: metrics.budgetUsage,
+        } : undefined} />
+
       {(previousMonthHasData || wrappedYearHasData) && <section className="dashboard-report-center">
         <div className="dashboard-report-center-heading"><div><p>{pick('Laporan & Wrapped', 'Reports & Wrapped')}</p><span>{pick('Tinjau kembali perjalanan finansial Anda.', 'Review your financial journey.')}</span></div></div>
         {previousMonthHasData && <div className="dashboard-monthly-wrap-prompt">
@@ -408,11 +416,13 @@ export default function Dashboard() {
       )}
 
       {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="dashboard-charts grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Expense Trend */}
         <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
           <div className="mb-4"><h3 className="font-semibold text-gray-900">{pick('Tren pengeluaran', 'Expense Trend')}</h3><p className="text-xs text-gray-500 mt-0.5">{pick('Per minggu', 'Weekly')} · {selectedMonthLabel}</p></div>
-          <ResponsiveContainer width="100%" height={250}>
+          {accountDataLoading || financialValuesHidden || !expenseByCategory.length ? (
+            <p className="text-sm text-gray-500">{accountDataLoading ? t('common.loading') : financialValuesHidden ? pick('Nominal disembunyikan', 'Amounts hidden') : pick('Belum ada data pengeluaran', 'No expense data yet')}</p>
+          ) : <ResponsiveContainer width="100%" height={250}>
             <BarChart data={expenseTrend}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="date" />
@@ -420,13 +430,13 @@ export default function Dashboard() {
               <Tooltip formatter={(value) => privateAmount(formatCurrency(Number(value)))} />
               <Bar dataKey="amount" fill="#3B82F6" />
             </BarChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}
         </div>
 
         {/* Expense by Category */}
         <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
           <div className="mb-4"><h3 className="font-semibold text-gray-900">{pick('Komposisi pengeluaran', 'Expense Breakdown')}</h3><p className="text-xs text-gray-500 mt-0.5">{pick('Berdasarkan transaksi', 'Based on transactions in')} {selectedMonthLabel}</p></div>
-          {expenseByCategory.length > 0 ? (
+          {accountDataLoading || financialValuesHidden ? <p className="text-sm text-gray-500">{accountDataLoading ? t('common.loading') : pick('Nominal disembunyikan', 'Amounts hidden')}</p> : expenseByCategory.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
               <RechartsPie>
                 <Pie
@@ -446,7 +456,7 @@ export default function Dashboard() {
               </RechartsPie>
             </ResponsiveContainer>
           ) : (
-            <div className="flex items-center justify-center h-[250px] text-gray-500">Belum ada data pengeluaran</div>
+            <p className="text-sm text-gray-500">{pick('Belum ada data pengeluaran', 'No expense data yet')}</p>
           )}
         </div>
       </div>
@@ -460,7 +470,7 @@ export default function Dashboard() {
               <div className="min-w-0">
                 <p className="font-medium text-gray-900">{holding.ticker}</p>
                 <p className="text-sm text-gray-600">
-                  {holding.totalLots} lot ({holding.totalShares} lembar)
+                  {holding.totalLots} lot ({holding.totalShares} {pick('lembar', 'shares')})
                 </p>
               </div>
               <div className="dashboard-holding-value text-right shrink-0">
@@ -478,7 +488,7 @@ export default function Dashboard() {
               <div className="dashboard-holding-value text-right shrink-0"><p className="font-medium text-gray-900">{privateAmount(formatCurrency(asset.market_value))}</p><p className={`text-sm ${asset.unrealized_pl >= 0 ? 'text-green-600' : 'text-red-600'}`}>{financialValuesHidden ? '' : asset.unrealized_pl >= 0 ? '+' : ''}{privateAmount(formatCurrency(asset.unrealized_pl))} ({privatePercentage(`${Number(asset.unrealized_pl_percent || 0).toFixed(2)}%`)})</p></div>
             </div>
           ))}
-          {activeAssetCount === 0 && <div className="dashboard-empty-state"><p>{pick('Belum ada instrumen investasi aktif.', 'No active investment instruments yet.')}</p><Link to="/portfolio">{pick('Tambahkan instrumen', 'Add an instrument')}</Link></div>}
+          {portfolioLoading ? <p role="status">{t('common.loading')}</p> : activeAssetCount === 0 && <div className="dashboard-empty-state"><p>{pick('Belum ada instrumen investasi aktif.', 'No active investment instruments yet.')}</p><Link to="/portfolio">{pick('Tambahkan instrumen', 'Add an instrument')}</Link></div>}
         </div>
       </div>
 

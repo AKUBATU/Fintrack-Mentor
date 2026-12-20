@@ -10,6 +10,7 @@ import FinancialReportPreview from '../components/FinancialReportPreview';
 import { useLanguage } from '../contexts/LanguageContext';
 import { downloadTransactionsCsv } from '../utils/exportTransactionsCsv';
 import FinancialPrivacyToggle from '../components/FinancialPrivacyToggle';
+import { BalanceForecast } from '../components/FinancialInsights';
 import { useFinancialPrivacy } from '../contexts/FinancialPrivacyContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -1045,6 +1046,7 @@ export default function Expenses() {
           </select>
           <button type="button" onClick={openRecurringCreate} className="finance-recurring-add"><Plus className="h-4 w-4" />{pick('Tambah Jadwal', 'Add Schedule')}</button>
         </div>
+        <BalanceForecast compact />
         {recurringTransactions.length > 0 ? (
           <div className="finance-recurring-list">
             {!schedules.length && <p className="py-4 text-sm text-gray-500">{pick('Tidak ada jadwal dengan status ini.', 'No schedules with this status.')}</p>}
