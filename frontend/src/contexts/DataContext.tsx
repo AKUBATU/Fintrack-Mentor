@@ -8,7 +8,7 @@ import React, {
   useCallback,
   useRef,
 } from 'react'
-import { api, type InvestmentAssetResponse } from '../services/api'
+import { api, type InvestmentAssetResponse, type RecurringTransactionResponse } from '../services/api'
 import { useAuth } from './AuthContext'
 import { toast } from 'sonner'
 
@@ -164,6 +164,25 @@ export interface TransactionSubcategory {
   name: string
 }
 
+export interface RecurringTransaction {
+  version: number
+  id: string
+  name: string
+  transactionType: 'income' | 'expense'
+  amount: number
+  category: string
+  subcategory?: string
+  paymentMethod: string
+  fundSource: string
+  merchant: string
+  notes: string
+  frequency: 'weekly' | 'monthly' | 'yearly'
+  nextDueDate: string
+  isActive: boolean
+}
+
+export type RecurringTransactionInput = Omit<RecurringTransaction, 'id' | 'version'> & { version?: number }
+
 const defaultUserProfile: UserProfile = {
   dcaStrategy: 'Belum diatur',
   dcaAmount: 0,
@@ -191,6 +210,7 @@ interface DataContextType {
   fundTransfers: FundTransfer[]
   customCategories: TransactionCategory[]
   customSubcategories: TransactionSubcategory[]
+  recurringTransactions: RecurringTransaction[]
 
   addExpense(expense: ExpenseInput): Promise<void>
   updateExpense(id: string, expense: ExpenseInput): Promise<void>
@@ -224,6 +244,10 @@ interface DataContextType {
   deleteCustomCategory(id: string): Promise<void>
   addCustomSubcategory(transactionType: 'income' | 'expense', category: string, name: string): Promise<void>
   deleteCustomSubcategory(id: string): Promise<void>
+  addRecurringTransaction(transaction: RecurringTransactionInput): Promise<void>
+  updateRecurringTransaction(id: string, transaction: RecurringTransactionInput): Promise<void>
+  deleteRecurringTransaction(id: string): Promise<void>
+  recordRecurringTransaction(id: string, date: string, version: number): Promise<void>
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined)
@@ -332,6 +356,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [fundTransfers, setFundTransfers] = useState<FundTransfer[]>([])
   const [customCategories, setCustomCategories] = useState<TransactionCategory[]>([])
   const [customSubcategories, setCustomSubcategories] = useState<TransactionSubcategory[]>([])
+  const [recurringTransactions, setRecurringTransactions] = useState<RecurringTransaction[]>([])
   const accountSyncInFlight = useRef(false)
 
   /* ================= Load account data from backend ================= */
@@ -350,7 +375,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         category: row.category,
         subcategory: row.subcategory || undefined,
         paymentMethod: row.payment_method,
-        fundSource: row.fund_source === 'cash' ? 'cash' : 'bank',
+        fundSource: row.fund_source || 'bank',
         merchant: row.merchant || '',
         notes: row.notes || '',
         predictedCategory: row.predicted_category || undefined,
@@ -432,6 +457,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setCustomSubcategories((data.custom_subcategories ?? []).map((row) => ({
         id: String(row.id), transactionType: row.transaction_type, category: row.category, name: row.name,
       })))
+      setRecurringTransactions((data.recurring_transactions ?? []).map(mapRecurring))
       } catch (error) {
         console.error('Failed to load account data:', error)
         if (!silent) toast.error('Data akun gagal dimuat. Silakan coba login kembali.')
@@ -456,6 +482,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setFundTransfers([])
       setCustomCategories([])
       setCustomSubcategories([])
+      setRecurringTransactions([])
       return
     }
 
@@ -745,6 +772,61 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setCustomSubcategories((items) => items.filter((item) => item.id !== id))
   }
 
+  const recurringPayload = (transaction: RecurringTransactionInput) => ({
+    name: transaction.name,
+    transaction_type: transaction.transactionType,
+    amount: transaction.amount,
+    category: transaction.category,
+    subcategory: transaction.subcategory || null,
+    payment_method: transaction.paymentMethod,
+    fund_source: transaction.fundSource,
+    merchant: transaction.merchant,
+    notes: transaction.notes,
+    frequency: transaction.frequency,
+    next_due_date: transaction.nextDueDate,
+    is_active: transaction.isActive,
+  })
+
+  const mapRecurring = (row: RecurringTransactionResponse): RecurringTransaction => ({
+    version: row.version,
+    id: String(row.id), name: row.name, transactionType: row.transaction_type,
+    amount: Number(row.amount), category: row.category, subcategory: row.subcategory || undefined,
+    paymentMethod: row.payment_method, fundSource: row.fund_source, merchant: row.merchant || '',
+    notes: row.notes || '', frequency: row.frequency, nextDueDate: row.next_due_date,
+    isActive: Boolean(row.is_active),
+  })
+
+  const addRecurringTransaction = async (transaction: RecurringTransactionInput) => {
+    const created = await api.createRecurringTransaction(recurringPayload(transaction))
+    setRecurringTransactions((items) => [...items, mapRecurring(created)].sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate)))
+  }
+
+  const updateRecurringTransaction = async (id: string, transaction: RecurringTransactionInput) => {
+    const updated = await api.updateRecurringTransaction(Number(id), { ...recurringPayload(transaction), version: transaction.version })
+    setRecurringTransactions((items) => items.map((item) => item.id === id ? mapRecurring(updated) : item).sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate)))
+  }
+
+  const deleteRecurringTransaction = async (id: string) => {
+    await api.deleteRecurringTransaction(Number(id))
+    setRecurringTransactions((items) => items.filter((item) => item.id !== id))
+  }
+
+  const recordRecurringTransaction = async (id: string, date: string, version: number) => {
+    const result = await api.recordRecurringTransaction(Number(id), date, version)
+    const row = result.transaction
+    setExpenses((items) => [{
+      id: String(row.id), date: row.date, amount: Number(row.amount),
+      transactionType: row.transaction_type, category: row.category,
+      subcategory: row.subcategory || undefined, paymentMethod: row.payment_method,
+      fundSource: row.fund_source, merchant: row.merchant || '', notes: row.notes || '',
+      predictedCategory: row.predicted_category || undefined, confidence: row.confidence ?? undefined,
+      hasReceipt: Boolean(row.has_receipt),
+    }, ...items.filter((item) => item.id !== String(row.id))])
+    setRecurringTransactions((items) => items.map((item) => item.id === id ? mapRecurring(result.recurring_transaction) : item))
+    try { await refreshFundAccounts() }
+    catch { toast.warning('Transaksi tersimpan. Saldo akan diperbarui saat sinkronisasi.') }
+  }
+
   const refreshCalculations = () => {
     setStockHoldings((prev) => buildHoldingsFromTransactions(stockTransactions, prev, stockPrices))
   }
@@ -766,6 +848,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         fundTransfers,
         customCategories,
         customSubcategories,
+        recurringTransactions,
         addExpense,
         updateExpense,
         deleteExpense,
@@ -792,6 +875,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         deleteCustomCategory,
         addCustomSubcategory,
         deleteCustomSubcategory,
+        addRecurringTransaction,
+        updateRecurringTransaction,
+        deleteRecurringTransaction,
+        recordRecurringTransaction,
       }}
     >
       {children}

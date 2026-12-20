@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useData } from '../contexts/DataContext';
-import { Plus, Trash2, Download, AlertTriangle, Camera, Search, X, WalletCards, CalendarDays, Pencil, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, ArrowRightLeft, Landmark, Banknote, ReceiptText, TrendingUp } from 'lucide-react';
+import { useData, type RecurringTransactionInput } from '../contexts/DataContext';
+import { Plus, Trash2, Download, AlertTriangle, Camera, Search, X, WalletCards, CalendarDays, Pencil, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, ArrowRightLeft, Landmark, Banknote, ReceiptText, TrendingUp, Repeat2, CheckCircle2, PauseCircle, PlayCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../services/api';
 import ProcessingOverlay from '../components/ProcessingOverlay';
@@ -73,6 +73,11 @@ export default function Expenses() {
     customSubcategories,
     addCustomSubcategory,
     deleteCustomSubcategory,
+    recurringTransactions,
+    addRecurringTransaction,
+    updateRecurringTransaction,
+    deleteRecurringTransaction,
+    recordRecurringTransaction,
   } = useData();
 
   const [showAddExpense, setShowAddExpense] = useState(false);
@@ -108,10 +113,22 @@ export default function Expenses() {
   const [showSubcategoryManager, setShowSubcategoryManager] = useState(false);
   const [subcategoryName, setSubcategoryName] = useState('');
   const [savingSubcategory, setSavingSubcategory] = useState(false);
+  const [scheduleFilter, setScheduleFilter] = useState('all');
+  const schedules = recurringTransactions
+    .filter(item => scheduleFilter === 'all' || item.isActive === (scheduleFilter === 'active'))
+    .sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.nextDueDate.localeCompare(b.nextDueDate));
+  useEffect(() => {
+    if (location.hash === '#recurring') document.getElementById('recurring')?.scrollIntoView();
+  }, [location]);
+
+  const [showRecurringForm, setShowRecurringForm] = useState(false);
+  const [editingRecurring, setEditingRecurring] = useState<string | null>(null);
+  const [savingRecurring, setSavingRecurring] = useState(false);
+  const [recordingRecurring, setRecordingRecurring] = useState<string | null>(null);
   const [expandedBudgets, setExpandedBudgets] = useState<Set<string>>(() => new Set());
   const [accountForm, setAccountForm] = useState({ name: '', openingBalance: '' });
   const [transferForm, setTransferForm] = useState({ fromSource: 'bank', toSource: 'cash', amount: '', date: getLocalDateValue(), notes: '' });
-  const anyFinanceDialogOpen = showAddExpense || Boolean(editingExpense) || showAddBudget || Boolean(selectedReceipt) || Boolean(accountDialog) || transferDialog || showReportPreview || showSubcategoryManager;
+  const anyFinanceDialogOpen = showAddExpense || Boolean(editingExpense) || showAddBudget || showRecurringForm || Boolean(selectedReceipt) || Boolean(accountDialog) || transferDialog || showReportPreview || showSubcategoryManager;
   useModalFocusTrap(anyFinanceDialogOpen, '.finance-transaction-overlay, .fixed[role="dialog"]');
 
   useEffect(() => {
@@ -132,7 +149,7 @@ export default function Expenses() {
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || savingExpense || savingBudget || receiptScanning) return;
+      if (event.key !== 'Escape' || savingExpense || savingBudget || savingRecurring || receiptScanning) return;
       setShowAddExpense(false);
       setEditingExpense(null);
       setShowAddBudget(false);
@@ -141,6 +158,8 @@ export default function Expenses() {
       setTransferDialog(false);
       setShowReportPreview(false);
       setShowSubcategoryManager(false);
+      setShowRecurringForm(false);
+      setEditingRecurring(null);
     };
     window.addEventListener('keydown', closeOnEscape);
 
@@ -149,7 +168,7 @@ export default function Expenses() {
       document.documentElement.style.overflow = previousHtmlOverflow;
       window.removeEventListener('keydown', closeOnEscape);
     };
-  }, [anyFinanceDialogOpen, savingExpense, savingBudget, receiptScanning]);
+  }, [anyFinanceDialogOpen, savingExpense, savingBudget, savingRecurring, receiptScanning]);
 
   const openAccountDialog = (source: string) => {
     const account = fundAccounts.find((item) => item.source === source);
@@ -234,11 +253,24 @@ export default function Expenses() {
     referenceDate: getLocalDateValue(),
   });
 
+  const emptyRecurringForm = (): RecurringTransactionInput => ({
+    name: '', transactionType: 'expense', amount: 0, category: 'Tagihan',
+    subcategory: '', paymentMethod: 'Transfer Bank', fundSource: fundAccounts[0]?.source || 'bank',
+    merchant: '', notes: '', frequency: 'monthly', nextDueDate: getLocalDateValue(), isActive: true,
+  });
+  const [recurringForm, setRecurringForm] = useState<RecurringTransactionInput>(emptyRecurringForm);
+
   const expenseCategories = Array.from(new Set(['Makan', 'Minum', 'Makan & Minum', 'Transport', 'Belanja', 'Top Up', 'Tagihan', 'Hiburan', 'Kesehatan', 'Pendidikan', 'Lainnya', ...customCategories.filter((item) => item.transactionType === 'expense').map((item) => item.name)]));
   const incomeCategories = Array.from(new Set(['Gaji', 'Bonus', 'Usaha', 'Investasi', 'Hadiah', 'Lainnya', ...customCategories.filter((item) => item.transactionType === 'income').map((item) => item.name)]));
   const budgetCategories = ['Keseluruhan', ...expenseCategories];
   const categories = formData.transactionType === 'income' ? incomeCategories : expenseCategories;
   const paymentMethods = ['Cash', 'QRIS', 'Debit Card', 'Credit Card', 'E-Wallet', 'Transfer Bank'];
+  const recurringCategories = recurringForm.transactionType === 'income' ? incomeCategories : expenseCategories;
+  const recurringSubcategories = Array.from(new Set([
+    ...(presetSubcategories[recurringForm.category] || []),
+    ...customSubcategories.filter((item) => item.transactionType === recurringForm.transactionType && item.category === recurringForm.category).map((item) => item.name),
+    ...(recurringForm.subcategory ? [recurringForm.subcategory] : []),
+  ]));
   const customSubcategoriesForCategory = customSubcategories.filter((item) =>
     item.transactionType === formData.transactionType && item.category === formData.category);
   const subcategoryOptions = Array.from(new Set([
@@ -246,6 +278,69 @@ export default function Expenses() {
     ...customSubcategoriesForCategory.map((item) => item.name),
     ...(formData.subcategory ? [formData.subcategory] : []),
   ])).sort((a, b) => a.localeCompare(b, locale));
+
+  const openRecurringCreate = () => {
+    setEditingRecurring(null);
+    setRecurringForm(emptyRecurringForm());
+    setShowRecurringForm(true);
+  };
+
+  const openRecurringEdit = (id: string) => {
+    const row = recurringTransactions.find((item) => item.id === id);
+    if (!row) return;
+    setEditingRecurring(id);
+    setRecurringForm({ ...row });
+    setShowRecurringForm(true);
+  };
+
+  const handleSaveRecurring = async () => {
+    if (!recurringForm.nextDueDate || !recurringForm.name.trim() || !Number.isFinite(Number(recurringForm.amount)) || Number(recurringForm.amount) <= 0) {
+      return toast.error(pick('Periksa nama, nominal, dan tanggal.', 'Check name, amount and date.'));
+    }
+    setSavingRecurring(true);
+    try {
+      const payload = { ...recurringForm, name: recurringForm.name.trim(), amount: Number(recurringForm.amount) };
+      if (editingRecurring) await updateRecurringTransaction(editingRecurring, payload);
+      else { await addRecurringTransaction(payload); setScheduleFilter("all"); }
+      setShowRecurringForm(false);
+      setEditingRecurring(null);
+      toast.success(pick('Transaksi rutin berhasil disimpan.', 'Recurring transaction saved.'));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pick('Transaksi rutin gagal disimpan.', 'Could not save recurring transaction.'));
+    } finally { setSavingRecurring(false); }
+  };
+
+  const handleDeleteRecurring = async (id: string) => {
+    if (!window.confirm(pick('Hapus transaksi rutin ini?', 'Delete this recurring transaction?'))) return;
+    setSavingRecurring(true);
+    try {
+      await deleteRecurringTransaction(id);
+      toast.success(pick('Transaksi rutin dihapus.', 'Recurring transaction deleted.'));
+    } catch (error) { toast.error(error instanceof Error ? error.message : pick('Gagal menghapus transaksi rutin.', 'Could not delete recurring transaction.')); }
+    finally { setSavingRecurring(false); }
+  };
+
+  const handleToggleRecurring = async (id: string) => {
+    const row = recurringTransactions.find((item) => item.id === id);
+    if (!row) return;
+    setSavingRecurring(true);
+    try { await updateRecurringTransaction(id, { ...row, isActive: !row.isActive }); }
+    catch (error) { toast.error(error instanceof Error ? error.message : pick('Status gagal diperbarui.', 'Could not update status.')); }
+    finally { setSavingRecurring(false); }
+  };
+
+  const handleRecordRecurring = async (id: string) => {
+    const row = recurringTransactions.find(item => item.id === id);
+    if (!row || recordingRecurring) return;
+    const due = new Date(row.nextDueDate + 'T00:00:00').toLocaleDateString(locale);
+    if (!window.confirm(pick(`Catat ${row.name} untuk jatuh tempo ${due} sebagai transaksi hari ini?`, `Record ${row.name} due ${due} as a transaction today?`))) return;
+    setRecordingRecurring(id);
+    try {
+      await recordRecurringTransaction(id, getLocalDateValue(), row.version);
+      toast.success(pick('Transaksi dicatat dan jadwal berikutnya diperbarui.', 'Transaction recorded and next due date updated.'));
+    } catch (error) { toast.error(error instanceof Error ? error.message : pick('Transaksi gagal dicatat.', 'Could not record transaction.')); }
+    finally { setRecordingRecurring(null); }
+  };
 
   // ✅ when editing, prefill form
   useEffect(() => {
@@ -760,8 +855,8 @@ export default function Expenses() {
 
   return (
     <div className="space-y-6">
-      {(savingExpense || savingBudget || receiptScanning || savingFunds || savingSubcategory) && (
-        <ProcessingOverlay message={savingSubcategory ? 'Sedang menyimpan subkategori…' : savingFunds ? 'Sedang menyimpan saldo…' : receiptScanning ? 'Sedang membaca struk…' : savingBudget ? 'Sedang menyimpan budget…' : editingExpense ? 'Sedang menyimpan perubahan…' : 'Sedang menyimpan transaksi…'} />
+      {(savingExpense || savingBudget || savingRecurring || recordingRecurring || receiptScanning || savingFunds || savingSubcategory) && (
+        <ProcessingOverlay message={savingRecurring || recordingRecurring ? pick('Sedang memproses transaksi rutin…', 'Processing recurring transaction…') : savingSubcategory ? 'Sedang menyimpan subkategori…' : savingFunds ? 'Sedang menyimpan saldo…' : receiptScanning ? 'Sedang membaca struk…' : savingBudget ? 'Sedang menyimpan budget…' : editingExpense ? 'Sedang menyimpan perubahan…' : 'Sedang menyimpan transaksi…'} />
       )}
       {/* Header */}
       <div className="finance-page-header">
@@ -935,6 +1030,48 @@ export default function Expenses() {
         {fundTransfers.length > 0 && <div className="mt-4 pt-4 border-t border-gray-200"><p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Transfer terbaru</p>{fundTransfers.slice(0, 3).map((transfer) => <div key={transfer.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 text-sm"><span className="min-w-0 text-gray-600">{fundSourceLabels[transfer.fromSource]} → {fundSourceLabels[transfer.toSource]} · {new Date(`${transfer.date}T00:00:00`).toLocaleDateString('id-ID')}</span><div className="flex items-center justify-between sm:justify-end gap-2 shrink-0"><span className="font-medium tabular-nums">{privateAmount(formatCurrency(transfer.amount))}</span><button aria-label="Hapus transfer" onClick={() => void handleDeleteTransfer(transfer.id)} className="p-1.5 text-red-500 rounded-md hover:bg-red-50"><Trash2 className="w-4 h-4" /></button></div></div>)}</div>}
       </section>
 
+      {/* Recurring transactions */}
+      <section id="recurring" className="finance-recurring-section bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200">
+        <div className="finance-recurring-header">
+          <div>
+            <p className="finance-section-kicker">{pick('Perencanaan', 'Planning')}</p>
+            <h2 className="font-semibold text-gray-900">{pick('Transaksi Rutin', 'Recurring Transactions')}</h2>
+            <p className="text-sm text-gray-500">{pick('Pantau tagihan, pemasukan, dan jadwal keuangan yang berulang.', 'Track recurring bills, income, and scheduled finances.')}</p>
+          </div>
+          <select className="schedule-filter" aria-label={pick('Status jadwal', 'Schedule status')} value={scheduleFilter} onChange={event => setScheduleFilter(event.target.value)}>
+            <option value="all">{pick('Semua jadwal', 'All schedules')}</option>
+            <option value="active">{pick('Aktif', 'Active')}</option>
+            <option value="paused">{pick('Dijeda', 'Paused')}</option>
+          </select>
+          <button type="button" onClick={openRecurringCreate} className="finance-recurring-add"><Plus className="h-4 w-4" />{pick('Tambah Jadwal', 'Add Schedule')}</button>
+        </div>
+        {recurringTransactions.length > 0 ? (
+          <div className="finance-recurring-list">
+            {!schedules.length && <p className="py-4 text-sm text-gray-500">{pick('Tidak ada jadwal dengan status ini.', 'No schedules with this status.')}</p>}
+            {schedules.map((item) => {
+              const today = getLocalDateValue();
+              const dueState = !item.isActive ? 'paused' : item.nextDueDate < today ? 'overdue' : item.nextDueDate === today ? 'today' : 'upcoming';
+              const dueLabel = dueState === 'paused' ? pick('Dijeda', 'Paused') : dueState === 'overdue' ? pick('Terlambat', 'Overdue') : dueState === 'today' ? pick('Hari ini', 'Today') : pick('Mendatang', 'Upcoming');
+              const frequencyLabel = item.frequency === 'weekly' ? pick('Mingguan', 'Weekly') : item.frequency === 'yearly' ? pick('Tahunan', 'Yearly') : pick('Bulanan', 'Monthly');
+              return <article key={item.id} className={`finance-recurring-item is-${dueState}`}>
+                <div className="finance-recurring-icon"><Repeat2 className="h-4 w-4" /></div>
+                <div className="finance-recurring-main">
+                  <div className="finance-recurring-title"><strong>{item.name}</strong><span className={`finance-recurring-status is-${dueState}`}>{dueLabel}</span></div>
+                  <p>{item.category}{item.subcategory ? ` · ${item.subcategory}` : ''} · {frequencyLabel} · {fundSourceLabels[item.fundSource] || item.fundSource}</p>
+                </div>
+                <div className={`finance-recurring-amount ${item.transactionType === 'income' ? 'is-income' : 'is-expense'}`}><strong>{item.transactionType === 'income' ? '+' : '-'}{privateAmount(formatCurrency(item.amount))}</strong><span>{new Date(item.nextDueDate + 'T00:00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+                <div className="finance-recurring-actions">
+                  {item.isActive && <button type="button" className="finance-recurring-record" onClick={() => void handleRecordRecurring(item.id)} disabled={recordingRecurring === item.id}>{recordingRecurring === item.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}<span>{pick('Catat sekarang', 'Record now')}</span></button>}
+                  <button type="button" onClick={() => void handleToggleRecurring(item.id)} aria-label={item.isActive ? pick('Jeda jadwal', 'Pause schedule') : pick('Aktifkan jadwal', 'Activate schedule')}>{item.isActive ? <PauseCircle className="h-4 w-4" /> : <PlayCircle className="h-4 w-4" />}</button>
+                  <button type="button" onClick={() => openRecurringEdit(item.id)} aria-label={pick('Edit jadwal', 'Edit schedule')}><Pencil className="h-4 w-4" /></button>
+                  <button type="button" className="is-delete" onClick={() => void handleDeleteRecurring(item.id)} aria-label={pick('Hapus jadwal', 'Delete schedule')}><Trash2 className="h-4 w-4" /></button>
+                </div>
+              </article>;
+            })}
+          </div>
+        ) : <div className="finance-recurring-empty"><Repeat2 className="h-5 w-5" /><div><strong>{pick('Belum ada transaksi rutin', 'No recurring transactions yet')}</strong><p>{pick('Tambahkan tagihan, gaji, atau investasi rutin agar tidak terlewat.', 'Add recurring bills, income, or investments so nothing gets missed.')}</p></div></div>}
+      </section>
+
       {/* Budget */}
       <div className="finance-budget-section bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200">
         <div className="space-y-4">
@@ -1059,6 +1196,24 @@ export default function Expenses() {
           )}
         </div>
       </div>
+
+      {showRecurringForm && (
+        <div className="finance-transaction-overlay fixed inset-0 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4" style={{ backgroundColor: 'rgba(17, 24, 39, 0.22)', backdropFilter: 'blur(7px)', WebkitBackdropFilter: 'blur(7px)' }} role="dialog" aria-modal="true" aria-labelledby="recurring-dialog-title">
+          <div className="finance-transaction-dialog finance-recurring-dialog bg-white rounded-t-2xl sm:rounded-xl max-w-xl w-full max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain">
+            <div className="finance-recurring-dialog-heading"><div><h3 id="recurring-dialog-title">{editingRecurring ? pick('Edit Transaksi Rutin', 'Edit Recurring Transaction') : pick('Tambah Transaksi Rutin', 'Add Recurring Transaction')}</h3><p>{pick('Jadwal tidak mengubah saldo sampai Anda menekan Catat.', 'The schedule will not affect your balance until you select Record.')}</p></div><button type="button" onClick={() => { setShowRecurringForm(false); setEditingRecurring(null); }} aria-label={t('common.close')}><X className="h-4 w-4" /></button></div>
+            <div className="finance-recurring-form">
+              <fieldset><legend>{pick('Jenis transaksi', 'Transaction type')}</legend><div className="finance-recurring-type"><button type="button" className={recurringForm.transactionType === 'expense' ? 'is-active is-expense' : ''} onClick={() => setRecurringForm({ ...recurringForm, transactionType: 'expense', category: 'Tagihan', subcategory: '' })}>{pick('Pengeluaran', 'Expense')}</button><button type="button" className={recurringForm.transactionType === 'income' ? 'is-active is-income' : ''} onClick={() => setRecurringForm({ ...recurringForm, transactionType: 'income', category: 'Gaji', subcategory: '' })}>{pick('Pemasukan', 'Income')}</button></div></fieldset>
+              <div className="finance-form-pair"><label><span>{pick('Nama jadwal', 'Schedule name')}</span><input value={recurringForm.name} onChange={(event) => setRecurringForm({ ...recurringForm, name: event.target.value })} maxLength={120} placeholder={pick('Contoh: Internet rumah', 'Example: Home internet')} /></label><label><span>{pick('Nominal', 'Amount')}</span><div className="finance-recurring-money"><i>Rp</i><input type="number" min="1" value={recurringForm.amount || ''} onChange={(event) => setRecurringForm({ ...recurringForm, amount: Number(event.target.value) })} placeholder="0" /></div></label></div>
+              <div className="finance-form-pair"><label><span>{pick('Kategori', 'Category')}</span><select value={recurringForm.category} onChange={(event) => setRecurringForm({ ...recurringForm, category: event.target.value, subcategory: '' })}>{recurringCategories.map((category) => <option key={category}>{category}</option>)}</select></label><label><span>{pick('Subkategori', 'Subcategory')}</span><select value={recurringForm.subcategory || ''} onChange={(event) => setRecurringForm({ ...recurringForm, subcategory: event.target.value })}><option value="">{pick('Tanpa subkategori', 'No subcategory')}</option>{recurringSubcategories.map((subcategory) => <option key={subcategory}>{subcategory}</option>)}</select></label></div>
+              <div className="finance-form-pair"><label><span>{pick('Frekuensi', 'Frequency')}</span><select value={recurringForm.frequency} onChange={(event) => setRecurringForm({ ...recurringForm, frequency: event.target.value as RecurringTransactionInput['frequency'] })}><option value="weekly">{pick('Mingguan', 'Weekly')}</option><option value="monthly">{pick('Bulanan', 'Monthly')}</option><option value="yearly">{pick('Tahunan', 'Yearly')}</option></select></label><label className="finance-date-field"><span>{pick('Jatuh tempo berikutnya', 'Next due date')}</span><input className="finance-date-input" type="date" value={recurringForm.nextDueDate} onChange={(event) => setRecurringForm({ ...recurringForm, nextDueDate: event.target.value })} /></label></div>
+              <div className="finance-form-pair"><label><span>{pick('Sumber saldo', 'Fund source')}</span><select value={recurringForm.fundSource} onChange={(event) => setRecurringForm({ ...recurringForm, fundSource: event.target.value })}>{fundAccounts.map((account) => <option key={account.source} value={account.source}>{account.name}</option>)}</select></label><label><span>{pick('Metode', 'Method')}</span><select value={recurringForm.paymentMethod} onChange={(event) => setRecurringForm({ ...recurringForm, paymentMethod: event.target.value })}>{paymentMethods.map((method) => <option key={method}>{method}</option>)}</select></label></div>
+              <label><span>{pick('Merchant / sumber', 'Merchant / source')}</span><input value={recurringForm.merchant} onChange={(event) => setRecurringForm({ ...recurringForm, merchant: event.target.value })} maxLength={120} placeholder={pick('Opsional', 'Optional')} /></label>
+              <label><span>{pick('Catatan', 'Notes')}</span><textarea rows={2} value={recurringForm.notes} onChange={(event) => setRecurringForm({ ...recurringForm, notes: event.target.value })} maxLength={500} placeholder={pick('Opsional', 'Optional')} /></label>
+            </div>
+            <div className="finance-recurring-dialog-actions"><button type="button" onClick={() => { setShowRecurringForm(false); setEditingRecurring(null); }} disabled={savingRecurring}>{t('common.cancel')}</button><button type="button" className="is-primary" onClick={() => void handleSaveRecurring()} disabled={savingRecurring}>{savingRecurring && <LoaderCircle className="h-4 w-4 animate-spin" />}{savingRecurring ? pick('Menyimpan…', 'Saving…') : t('common.save')}</button></div>
+          </div>
+        </div>
+      )}
 
       {/* Add/Edit Expense Modal */}
       {(showAddExpense || editingExpense) && (

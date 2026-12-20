@@ -13,5 +13,6 @@ from .fund_transfer import FundTransfer
 from .transaction_category import TransactionCategory
 from .transaction_subcategory import TransactionSubcategory
 from .rate_limit import RateLimitBucket
+from .recurring_transaction import RecurringTransaction
 
-__all__ = ["User","Expense","Budget","StockTransaction","Dividend","DailyReport","InvestmentAsset","ChatMessage","StockPrice","UserPreference","FundAccount","FundTransfer","TransactionCategory","TransactionSubcategory","RateLimitBucket"]
+__all__ = ["User","Expense","Budget","StockTransaction","Dividend","DailyReport","InvestmentAsset","ChatMessage","StockPrice","UserPreference","FundAccount","FundTransfer","TransactionCategory","TransactionSubcategory","RateLimitBucket","RecurringTransaction"]

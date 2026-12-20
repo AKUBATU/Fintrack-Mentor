@@ -14,6 +14,7 @@ from ..models.user_preference import UserPreference
 from ..models.transaction_category import TransactionCategory
 from ..models.transaction_subcategory import TransactionSubcategory
 from ..models.chat_message import ChatMessage
+from ..models.recurring_transaction import RecurringTransaction
 from ..services.fund_account_service import account_rows
 from ..services.profile_service import preference_dict
 from .deps import get_current_user
@@ -73,6 +74,12 @@ def get_account_data(db: Session = Depends(get_db), user=Depends(get_current_use
         db.query(TransactionSubcategory)
         .filter(TransactionSubcategory.user_id == user.id)
         .order_by(TransactionSubcategory.category, TransactionSubcategory.name)
+        .all()
+    )
+    recurring_transactions = (
+        db.query(RecurringTransaction)
+        .filter(RecurringTransaction.user_id == user.id)
+        .order_by(RecurringTransaction.is_active.desc(), RecurringTransaction.next_due_date, RecurringTransaction.id)
         .all()
     )
 
@@ -161,6 +168,25 @@ def get_account_data(db: Session = Depends(get_db), user=Depends(get_current_use
                 "name": row.name,
             }
             for row in custom_subcategories
+        ],
+        "recurring_transactions": [
+            {
+                "id": row.id,
+                "version": row.version,
+                "name": row.name,
+                "transaction_type": row.transaction_type,
+                "amount": row.amount,
+                "category": row.category,
+                "subcategory": row.subcategory,
+                "payment_method": row.payment_method,
+                "fund_source": row.fund_source,
+                "merchant": row.merchant,
+                "notes": row.notes,
+                "frequency": row.frequency,
+                "next_due_date": row.next_due_date,
+                "is_active": row.is_active,
+            }
+            for row in recurring_transactions
         ],
     }
 

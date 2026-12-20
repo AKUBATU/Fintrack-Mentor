@@ -18,6 +18,7 @@ from .models.fund_transfer import FundTransfer
 from .models.transaction_category import TransactionCategory
 from .models.transaction_subcategory import TransactionSubcategory
 from .models.rate_limit import RateLimitBucket
+from .models.recurring_transaction import RecurringTransaction
 from .api.router import api_router
 
 app = FastAPI(title=settings.APP_NAME)
@@ -44,6 +45,7 @@ def create_production_schema():
     TransactionCategory.__table__.create(bind=engine, checkfirst=True)
     TransactionSubcategory.__table__.create(bind=engine, checkfirst=True)
     RateLimitBucket.__table__.create(bind=engine, checkfirst=True)
+    RecurringTransaction.__table__.create(bind=engine, checkfirst=True)
     Base.metadata.create_all(bind=engine)
     if engine.dialect.name == "postgresql" and settings.DATABASE_SCHEMA == "fintrack_app":
         with engine.begin() as connection:

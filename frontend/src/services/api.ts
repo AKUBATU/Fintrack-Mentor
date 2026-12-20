@@ -33,6 +33,7 @@ interface AccountDataResponse {
   fund_transfers: FundTransferResponse[];
   custom_categories: TransactionCategoryResponse[];
   custom_subcategories: TransactionSubcategoryResponse[];
+  recurring_transactions: RecurringTransactionResponse[];
 }
 
 export interface ProfilePreferenceResponse {
@@ -74,6 +75,23 @@ export interface TransactionSubcategoryResponse {
   transaction_type: 'income' | 'expense';
   category: string;
   name: string;
+}
+
+export interface RecurringTransactionResponse {
+  version: number;
+  id: number;
+  name: string;
+  transaction_type: 'income' | 'expense';
+  amount: number;
+  category: string;
+  subcategory?: string | null;
+  payment_method: string;
+  fund_source: string;
+  merchant: string;
+  notes: string;
+  frequency: 'weekly' | 'monthly' | 'yearly';
+  next_due_date: string;
+  is_active: boolean;
 }
 
 function getToken() {
@@ -358,6 +376,18 @@ export const api = {
   },
   async deleteTransactionSubcategory(id: number) {
     return request<{ ok: boolean }>(`/api/transaction-subcategories/${id}`, { method: 'DELETE' });
+  },
+  async createRecurringTransaction(payload: Omit<RecurringTransactionResponse, 'id' | 'version'>) {
+    return request<RecurringTransactionResponse>(`/api/recurring-transactions`, { method: 'POST', body: JSON.stringify(payload) });
+  },
+  async updateRecurringTransaction(id: number, payload: Partial<Omit<RecurringTransactionResponse, 'id'>>) {
+    return request<RecurringTransactionResponse>(`/api/recurring-transactions/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+  },
+  async deleteRecurringTransaction(id: number) {
+    return request<{ ok: boolean }>(`/api/recurring-transactions/${id}`, { method: 'DELETE' });
+  },
+  async recordRecurringTransaction(id: number, date: string, version: number) {
+    return request<{ transaction: any; recurring_transaction: RecurringTransactionResponse }>(`/api/recurring-transactions/${id}/record`, { method: 'POST', body: JSON.stringify({ date, version }) });
   },
 
   // Portfolio

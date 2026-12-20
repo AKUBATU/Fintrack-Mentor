@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useData } from '../contexts/DataContext'
-import { TrendingUp, TrendingDown, Wallet, PieChart, AlertCircle, CalendarDays, Sparkles, Plus, ArrowRight } from 'lucide-react'
+import { TrendingUp, TrendingDown, Wallet, PieChart, AlertCircle, CalendarDays, Sparkles, Plus, ArrowRight, CalendarClock } from 'lucide-react'
 import {
   BarChart,
   Bar,
@@ -54,7 +54,7 @@ export default function Dashboard() {
   const { user } = useAuth()
   const { locale, t, pick } = useLanguage()
   const { hidden: financialValuesHidden, amount: privateAmount, percentage: privatePercentage } = useFinancialPrivacy()
-  const { accountDataLoading, expenses, holdings, budgets, investmentAssets, userProfile, stockTransactions, dividends, fundAccounts } = useData()
+  const { accountDataLoading, expenses, holdings, budgets, investmentAssets, userProfile, stockTransactions, dividends, fundAccounts, recurringTransactions } = useData()
   const portfolioLoading = accountDataLoading
   const currentMonth = getLocalDateValue().slice(0, 7)
   const currentDateValue = getLocalDateValue()
@@ -244,6 +244,15 @@ export default function Dashboard() {
   const activeHoldings = useMemo(() => (holdings ?? []).filter((holding) => Number(holding.marketValue) > 0), [holdings])
   const activeOtherAssets = useMemo(() => investmentAssets.filter((asset) => Number(asset.market_value) > 0), [investmentAssets])
   const activeAssetCount = activeHoldings.length + activeOtherAssets.length
+  const upcomingRecurring = useMemo(() => {
+    const today = new Date(`${currentDateValue}T00:00:00`).getTime()
+    const sevenDays = 7 * 24 * 60 * 60 * 1000
+    return recurringTransactions.filter((item) => {
+      if (!item.isActive) return false
+      const due = new Date(`${item.nextDueDate}T00:00:00`).getTime()
+      return due - today <= sevenDays
+    }).sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate))
+  }, [currentDateValue, recurringTransactions])
 
   return (
     <div className="space-y-6">
@@ -388,6 +397,14 @@ export default function Dashboard() {
             </p>
           </div>
         </div>
+      )}
+
+      {upcomingRecurring.length > 0 && (
+        <section className="dashboard-upcoming-recurring">
+          <div className="dashboard-upcoming-recurring-icon"><CalendarClock className="h-5 w-5" /></div>
+          <div className="min-w-0 flex-1"><p>{pick('Jadwal keuangan terdekat', 'Upcoming financial schedule')}</p><span>{upcomingRecurring.slice(0, 2).map((item) => item.name).join(' · ')}{upcomingRecurring.length > 2 ? ` +${upcomingRecurring.length - 2}` : ''}</span></div>
+          <Link to="/expenses#recurring">{pick('Lihat jadwal', 'View schedule')}<ArrowRight className="h-4 w-4" /></Link>
+        </section>
       )}
 
       {/* Charts Row */}

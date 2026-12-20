@@ -591,6 +591,72 @@ class ApiIntegrationTest(unittest.TestCase):
         )
         self.assertEqual(reused.status_code, 400)
 
+    def test_recurring_transactions_are_scoped_and_record_atomically(self):
+        first = self.register_and_login("recurring-first")
+        second = self.register_and_login("recurring-second")
+        payload = {
+            "name": "Internet rumah",
+            "transaction_type": "expense",
+            "amount": 350000,
+            "category": "Tagihan",
+            "subcategory": "Internet",
+            "payment_method": "Transfer Bank",
+            "fund_source": "bank",
+            "merchant": "Provider",
+            "notes": "Paket bulanan",
+            "frequency": "monthly",
+            "next_due_date": "2027-01-31",
+            "is_active": True,
+        }
+        created = self.client.post("/api/recurring-transactions", json=payload, headers=first)
+        self.assertEqual(created.status_code, 200, created.text)
+        recurring_id = created.json()["id"]
+        self.assertEqual(self.client.get("/api/recurring-transactions", headers=second).json(), [])
+        self.assertEqual(
+            self.client.patch(f"/api/recurring-transactions/{recurring_id}", json={"amount": 1, "version": 1}, headers=second).status_code,
+            404,
+        )
+        account_data = self.client.get("/api/account-data", headers=first).json()
+        self.assertEqual(account_data["recurring_transactions"][0]["name"], "Internet rumah")
+
+        first_record = self.client.post(
+            f"/api/recurring-transactions/{recurring_id}/record",
+            json={"date": "2027-01-31", "version": 1},
+            headers=first,
+        )
+        self.assertEqual(first_record.status_code, 200, first_record.text)
+        self.assertEqual(first_record.json()["recurring_transaction"]["next_due_date"], "2027-02-28")
+        self.assertEqual(first_record.json()["transaction"]["amount"], 350000)
+        replay = self.client.post(
+            f"/api/recurring-transactions/{recurring_id}/record",
+            json={"date": "2027-01-31", "version": 1}, headers=first,
+        )
+        self.assertEqual(replay.status_code, 409)
+        changed = self.client.patch(
+            f"/api/recurring-transactions/{recurring_id}",
+            json={"version": 2, "name": "Internet", "next_due_date": "2027-02-28"}, headers=first,
+        )
+        self.assertEqual(changed.status_code, 200, changed.text)
+        second_record = self.client.post(
+            f"/api/recurring-transactions/{recurring_id}/record",
+            json={"date": "2027-02-28", "version": 3},
+            headers=first,
+        )
+        self.assertEqual(second_record.status_code, 200, second_record.text)
+        self.assertEqual(second_record.json()["recurring_transaction"]["next_due_date"], "2027-03-31")
+        expenses = self.client.get("/api/expenses", headers=first).json()
+        self.assertEqual(len([row for row in expenses if row["merchant"] == "Provider"]), 2)
+
+        paused = self.client.patch(
+            f"/api/recurring-transactions/{recurring_id}", json={"is_active": False, "version": 4}, headers=first,
+        )
+        self.assertEqual(paused.status_code, 200, paused.text)
+        blocked = self.client.post(
+            f"/api/recurring-transactions/{recurring_id}/record", json={"date": "2027-03-31", "version": 5}, headers=first,
+        )
+        self.assertEqual(blocked.status_code, 409, blocked.text)
+        self.assertEqual(self.client.delete(f"/api/recurring-transactions/{recurring_id}", headers=first).status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,3 +25,4 @@ class User(Base):
     fund_transfers = relationship("FundTransfer", back_populates="user", cascade="all, delete-orphan")
     transaction_categories = relationship("TransactionCategory", back_populates="user", cascade="all, delete-orphan")
     transaction_subcategories = relationship("TransactionSubcategory", back_populates="user", cascade="all, delete-orphan")
+    recurring_transactions = relationship("RecurringTransaction", back_populates="user", cascade="all, delete-orphan")
