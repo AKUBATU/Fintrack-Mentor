@@ -3903,3 +3903,73 @@ html.dark { color-scheme: dark; background: #080d18; }
   .portfolio-report-appendix section { break-inside: auto; }
   .financial-report-document header { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* Finance navigation sits below the app header. */
+.finance-page { --header-offset: 5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.finance-tabs {
+  position: sticky;
+  top: var(--header-offset);
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: .75rem;
+  overflow: hidden;
+}
+.finance-tabs button {
+  min-height: 46px;
+  padding: .6rem .15rem;
+  color: #52647b;
+  font-weight: 600;
+  font-size: clamp(.75rem, 2.8vw, .9rem);
+}
+.finance-tabs button:hover { background: #f8fafc; }
+.finance-tabs button:focus-visible { outline: 2px solid #3b82f6; outline-offset: -4px; }
+.finance-tabs button[aria-pressed="true"] { color: #1d4ed8; background: #eff6ff; box-shadow: inset 0 -3px #2563eb; }
+.dark .finance-tabs { background: #111827; border-color: #334155; }
+.dark .finance-tabs button { color: #bccadd; }
+.dark .finance-tabs button:hover { background: #1e293b; }
+.dark .finance-tabs button[aria-pressed="true"] { color: #bfdbfe; background: #172554; box-shadow: inset 0 -3px #60a5fa; }
+#finance-tab-content, .finance-page #finance-history, .finance-page #recurring {
+  scroll-margin-top: calc(var(--header-offset) + 3.75rem);
+}
+.finance-page .finance-history-row.is-saved { background: #eff6ff; box-shadow: inset 0 0 0 2px #60a5fa; }
+.dark .finance-page .finance-history-row.is-saved { background: #172554; }
+.finance-overview .finance-balance-card { min-height: 0; padding: 1.1rem; }
+.finance-overview .finance-balance-value { margin: .65rem 0; overflow-wrap: anywhere; }
+.finance-overview .finance-flow-grid { gap: .6rem; }
+.finance-overview .finance-flow-card { padding: .75rem 1rem; overflow-wrap: anywhere; }
+.finance-overview .finance-balance-footer { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .4rem; }
+@media (width < 64rem) {
+  .finance-page { --header-offset: 4.5rem; }
+}
+@media (max-width: 767px) {
+  .finance-page { gap: .75rem; }
+  .finance-page .finance-page-header > div:first-child { display: none; }
+  .finance-page .finance-header-actions { grid-template-columns: auto minmax(0, 1fr); }
+  .finance-page .finance-header-actions button { padding: .6rem .75rem; font-size: .875rem; min-height: 44px; }
+  .finance-overview .finance-summary-header { gap: .5rem; }
+  .finance-overview .finance-summary-header > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .finance-overview .finance-summary-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .finance-overview .finance-summary-mode { grid-template-columns: auto auto; }
+  .finance-overview select.finance-summary-date { width: 100%; }
+  .finance-overview .finance-summary-mode button { padding-inline: .45rem; }
+  .finance-overview input.finance-summary-date { grid-column: 1 / -1; }
+  .finance-overview .finance-overview-grid { gap: .6rem; }
+  .finance-overview .finance-balance-card { padding: .9rem; }
+  .finance-overview .finance-flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
+  .finance-overview .finance-flow-card { padding: .6rem .7rem; }
+  .finance-overview .finance-flow-card p:last-child { font-size: clamp(.9rem, 4vw, 1.1rem); }
+  .finance-page .finance-history-header { gap: .65rem; margin-bottom: .8rem; }
+  .finance-page .finance-history-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-page .finance-history-tools > :first-child { grid-column: 1 / -1; }
+  .finance-page .finance-history-date input { padding: .4rem .25rem .4rem .55rem; }
+  .finance-page .finance-history-date svg { display: none; }
+}
+@media (max-width: 374px) {
+  .finance-page .finance-history-tools { grid-template-columns: minmax(0, 1fr); }
+  .finance-tabs button { font-size: .68rem; }
+}
+.dark .finance-history-income .bg-green-100.text-green-800 { color: #bbf7d0; }
+.dark .finance-history-expense .bg-red-100.text-red-800 { color: #fecaca; }

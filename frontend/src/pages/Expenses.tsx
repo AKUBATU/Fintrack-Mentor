@@ -50,6 +50,8 @@ const presetSubcategories: Record<string, string[]> = {
   'Hadiah': ['Hadiah', 'Cashback'],
 };
 
+type FinanceTab = 'history' | 'calendar' | 'budget' | 'more';
+
 export default function Expenses() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -119,10 +121,39 @@ export default function Expenses() {
   const schedules = recurringTransactions
     .filter(item => scheduleFilter === 'all' || item.isActive === (scheduleFilter === 'active'))
     .sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.nextDueDate.localeCompare(b.nextDueDate));
+
+  const tabs: { id: FinanceTab; label: string }[] = [
+    { id: 'history', label: pick('Transaksi', 'Transactions') },
+    { id: 'calendar', label: pick('Kalender', 'Calendar') },
+    { id: 'budget', label: 'Budget' },
+    { id: 'more', label: pick('Lainnya', 'More') },
+  ];
+  const [activeTab, setActiveTab] = useState<FinanceTab>(location.hash === '#recurring' ? 'more' : 'history');
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null);
+
+  const showHistory = (date: string, id?: string) => {
+    setHistoryDate(date);
+    setHistorySearch('');
+    setHistoryType('all');
+    setActiveTab('history');
+    setHighlightId(id ?? null);
+    setScrollTarget(id ? 'transaction-' + id : 'finance-history');
+  };
+
   useEffect(() => {
-    if (location.hash === '#finance-history') document.getElementById('finance-history')?.scrollIntoView();
-    if (location.hash === '#recurring') document.getElementById('recurring')?.scrollIntoView();
-  }, [location]);
+    if (location.hash === '#finance-history') showHistory('');
+    else if (location.hash === '#recurring') {
+      setActiveTab('more');
+      setScrollTarget('recurring');
+    }
+  }, [location.hash]);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const timer = window.setTimeout(() => setHighlightId(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [highlightId]);
 
   const [showRecurringForm, setShowRecurringForm] = useState(false);
   const [editingRecurring, setEditingRecurring] = useState<string | null>(null);
@@ -133,6 +164,14 @@ export default function Expenses() {
   const [transferForm, setTransferForm] = useState({ fromSource: 'bank', toSource: 'cash', amount: '', date: getLocalDateValue(), notes: '' });
   const anyFinanceDialogOpen = showAddExpense || Boolean(editingExpense) || showAddBudget || showRecurringForm || Boolean(selectedReceipt) || Boolean(accountDialog) || transferDialog || showReportPreview || showSubcategoryManager;
   useModalFocusTrap(anyFinanceDialogOpen, '.finance-transaction-overlay, .fixed[role="dialog"]');
+
+  useEffect(() => {
+    if (!scrollTarget || anyFinanceDialogOpen) return;
+    const target = document.getElementById(scrollTarget);
+    target?.scrollIntoView({ block: scrollTarget.startsWith('transaction-') ? 'center' : 'start' });
+    setScrollTarget(null);
+  }, [scrollTarget, anyFinanceDialogOpen]);
+
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -345,12 +384,9 @@ export default function Expenses() {
     finally { setRecordingRecurring(null); }
   };
 
-  // ✅ when editing, prefill form
-  useEffect(() => {
-    if (!editingExpense) return;
-    const exp = expenses.find(e => e.id === editingExpense);
-    if (!exp) return;
-
+  const openExpenseEditor = (exp: (typeof expenses)[number]) => {
+    setEditingExpense(exp.id);
+    setShowAddExpense(false);
     setFormData({
       transactionType: exp.transactionType,
       date: exp.date,
@@ -363,7 +399,7 @@ export default function Expenses() {
       notes: exp.notes || '',
     });
     setAutoPred(null);
-  }, [editingExpense, expenses]);
+  };
 
   useEffect(() => () => {
     if (receiptPreview) URL.revokeObjectURL(receiptPreview);
@@ -562,11 +598,10 @@ export default function Expenses() {
   };
 
   const selectCalendarDate = (dateValue: string) => {
-    setHistoryDate(dateValue);
+    showHistory(dateValue);
     setBudgetDate(dateValue);
     setSummaryDate(dateValue);
     setSummaryMode('daily');
-    window.setTimeout(() => document.getElementById('finance-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   };
 
   const budgetOverview = useMemo(() => {
@@ -690,7 +725,7 @@ export default function Expenses() {
 
     setSavingExpense(true);
     try {
-      await addExpense({
+      const createdId = await addExpense({
         transactionType: formData.transactionType,
         date: formData.date,
         amount: amountNum,
@@ -705,11 +740,8 @@ export default function Expenses() {
         receiptFile: receiptFile || undefined,
       });
 
-      setHistoryDate(formData.date);
-      toast.success('Transaksi berhasil disimpan', {
-        description: `${formData.transactionType === 'income' ? 'Pemasukan' : 'Pengeluaran'} ${formatCurrency(amountNum)} langsung ditampilkan di riwayat.`,
-        duration: 4000,
-      });
+      showHistory(formData.date, createdId);
+      toast.success(pick('Transaksi berhasil disimpan', 'Transaction saved'));
       setShowAddExpense(false);
       setAutoPred(null);
       setEntryMode('scan');
@@ -754,11 +786,8 @@ export default function Expenses() {
         receiptFile: receiptFile || undefined,
       });
 
-      setHistoryDate(formData.date);
-      toast.success('Perubahan berhasil disimpan', {
-        description: 'Transaksi yang diperbarui langsung ditampilkan di riwayat.',
-        duration: 4000,
-      });
+      showHistory(formData.date, id);
+      toast.success(pick('Perubahan berhasil disimpan', 'Changes saved'));
       setEditingExpense(null);
       setAutoPred(null);
       void handleReceiptChange([]);
@@ -857,7 +886,7 @@ export default function Expenses() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="finance-page">
       {(savingExpense || savingBudget || savingRecurring || recordingRecurring || receiptScanning || savingFunds || savingSubcategory) && (
         <ProcessingOverlay message={savingRecurring || recordingRecurring ? pick('Sedang memproses transaksi rutin…', 'Processing recurring transaction…') : savingSubcategory ? 'Sedang menyimpan subkategori…' : savingFunds ? 'Sedang menyimpan saldo…' : receiptScanning ? 'Sedang membaca struk…' : savingBudget ? 'Sedang menyimpan budget…' : editingExpense ? 'Sedang menyimpan perubahan…' : 'Sedang menyimpan transaksi…'} />
       )}
@@ -865,7 +894,6 @@ export default function Expenses() {
       <div className="finance-page-header">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t('finance.title')}</h1>
-          <p className="text-gray-600">{t('finance.subtitle')}</p>
         </div>
         <div className="finance-header-actions">
           <button
@@ -892,7 +920,7 @@ export default function Expenses() {
       </div>
 
       {/* Finance Summary */}
-      <section>
+      <section className="finance-overview">
         <div className="finance-summary-header mb-3">
           <div>
             <h3 className="font-semibold text-gray-900">{pick('Ringkasan', 'Summary')} {summaryMode === 'all' ? pick('Keseluruhan', 'Overall') : summaryDateLabel}</h3>
@@ -933,7 +961,7 @@ export default function Expenses() {
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="finance-balance-icon"><WalletCards className="w-5 h-5" /></div>
                   <div>
-                  <p className="finance-balance-label">{pick('Saldo', 'Balance')} {fundSourceLabels[summarySource]}</p>
+                  <p className="finance-balance-label">{summarySource === 'all' ? pick('Saldo keseluruhan', 'Overall balance') : fundSourceLabels[summarySource]}</p>
                   <p className="finance-balance-period">{pick('Pemasukan dikurangi pengeluaran', 'Income minus expenses')}</p>
                   </div>
                 </div>
@@ -961,244 +989,371 @@ export default function Expenses() {
         </div>
       </section>
 
-      <section className="finance-calendar-section">
-        <div className="finance-calendar-main">
-          <header className="finance-calendar-header">
-            <div>
-              <p className="finance-section-kicker">{pick('Kalender arus kas', 'Cash-flow calendar')}</p>
-              <h2>{calendarData.monthLabel}</h2>
-              <p>{pick('Nominal pada tanggal menunjukkan arus kas bersih hari tersebut.', 'Each date shows that day’s net cash flow.')}</p>
-            </div>
-            <div className="finance-calendar-nav" aria-label={pick('Navigasi bulan', 'Month navigation')}>
-              <button type="button" onClick={() => changeCalendarMonth(-1)} aria-label={pick('Bulan sebelumnya', 'Previous month')}><ChevronLeft className="h-4 w-4" /></button>
-              <button type="button" className="finance-calendar-today" onClick={() => setCalendarMonth(getLocalDateValue().slice(0, 7))}>{pick('Bulan ini', 'This month')}</button>
-              <button type="button" onClick={() => changeCalendarMonth(1)} aria-label={pick('Bulan berikutnya', 'Next month')}><ChevronRight className="h-4 w-4" /></button>
-            </div>
-          </header>
-          <div className="finance-calendar-legend" aria-label={pick('Keterangan kalender', 'Calendar legend')}>
-            <span><i className="finance-calendar-dot finance-calendar-dot-positive" />{pick('Surplus', 'Surplus')}</span>
-            <span><i className="finance-calendar-dot finance-calendar-dot-negative" />{pick('Defisit', 'Deficit')}</span>
-            <span><i className="finance-calendar-dot finance-calendar-dot-today" />{pick('Hari ini', 'Today')}</span>
-          </div>
-          <div className="finance-calendar-weekdays" aria-hidden="true">
-            {(locale.startsWith('id') ? ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((day) => <span key={day}>{day}</span>)}
-          </div>
-          <div className="finance-calendar-grid">
-            {calendarData.days.map((day) => {
-              const isToday = day.dateValue === getLocalDateValue();
-              const isSelected = day.dateValue === historyDate;
-              const state = day.count === 0 ? 'empty' : day.net >= 0 ? 'positive' : 'negative';
-              return <button
-                type="button"
-                key={day.dateValue}
-                onClick={() => selectCalendarDate(day.dateValue)}
-                className={`finance-calendar-day is-${state}${day.inMonth ? '' : ' is-outside'}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
-                aria-label={`${day.date.toLocaleDateString(locale, { dateStyle: 'long' })}${day.count ? `, ${day.count} ${pick('transaksi', 'transactions')}` : ''}`}
-              >
-                <span>{day.date.getDate()}</span>
-                {day.count > 0 && <small>{financialValuesHidden ? '•••' : `${day.net >= 0 ? '+' : '−'}${compactAmount(day.net, locale)}`}</small>}
-              </button>;
-            })}
-          </div>
-        </div>
-        <aside className="finance-calendar-insights">
-          <div className="finance-calendar-insights-heading">
-            <ReceiptText className="h-5 w-5" />
-            <div><h3>{pick('Sorotan bulan ini', 'This month’s highlights')}</h3><p>{fundSourceLabels[summarySource]}</p></div>
-          </div>
-          <dl>
-            <div><dt><CalendarDays className="h-4 w-4" />{pick('Hari aktif', 'Active days')}</dt><dd>{calendarData.activeDays}/{calendarData.daysInMonth}</dd></div>
-            <div><dt><ReceiptText className="h-4 w-4" />{pick('Rata-rata pengeluaran/hari', 'Average expense/day')}</dt><dd>{privateAmount(formatCurrency(calendarData.averageExpense))}</dd></div>
-            <div><dt><AlertTriangle className="h-4 w-4" />{pick('Hari paling boros', 'Highest-spending day')}</dt><dd className="text-red-600">{calendarData.highestExpense ? privateAmount(formatCurrency(calendarData.highestExpense[1])) : '-'}</dd>{calendarData.highestExpense && <small>{new Date(`${calendarData.highestExpense[0]}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short', weekday: 'short' })}</small>}</div>
-            <div><dt><TrendingUp className="h-4 w-4" />{pick('Pemasukan terbesar', 'Largest income')}</dt><dd className="text-green-600">{calendarData.largestIncome ? privateAmount(formatCurrency(calendarData.largestIncome.amount)) : '-'}</dd>{calendarData.largestIncome && <small>{new Date(`${calendarData.largestIncome.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short', weekday: 'short' })}</small>}</div>
-          </dl>
-        </aside>
-      </section>
+      <div className="finance-tabs" role="group" aria-label={pick('Bagian keuangan', 'Finance sections')}>
+        {tabs.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={activeTab === id}
+            onClick={() => {
+              setActiveTab(id);
+              setScrollTarget('finance-tab-content');
+            }}>
+            {label}
+          </button>
+        ))}
+      </div>
 
-      <section className="finance-funds-section bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div><h3 className="font-semibold text-gray-900">{pick('Sumber Saldo', 'Fund Sources')}</h3><p className="text-sm text-gray-500">{pick('Saldo rekening dan cash dihitung dari saldo awal, transaksi, serta transfer.', 'Account and cash balances include opening balances, transactions, and transfers.')}</p></div>
-          <div className="flex flex-col sm:flex-row gap-2"><button type="button" onClick={openNewAccountDialog} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"><Plus className="w-4 h-4" /> {pick('Tambah Sumber', 'Add Source')}</button><button type="button" onClick={() => { const [first, second] = fundAccounts; if (first && second) setTransferForm((current) => ({ ...current, fromSource: first.source, toSource: second.source })); setTransferDialog(true); }} disabled={fundAccounts.length < 2} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 disabled:opacity-50"><ArrowRightLeft className="w-4 h-4" /> {pick('Transfer Saldo', 'Transfer Funds')}</button></div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {fundAccounts.map((account) => {
-            const Icon = account.source === 'bank' ? Landmark : Banknote;
-            return <button key={account.source} type="button" onClick={() => openAccountDialog(account.source)} className="text-left min-w-0 rounded-xl border border-gray-200 p-4 hover:border-blue-300 hover:bg-blue-50/30 transition-colors">
-              <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 text-sm text-gray-600"><Icon className="w-4 h-4" />{account.name}</span><Pencil className="w-4 h-4 text-gray-400" /></div>
-              <p className={`mt-3 text-xl font-semibold tabular-nums ${account.balance < 0 ? 'text-red-600' : 'text-gray-900'}`}>{privateAmount(formatCurrency(account.balance))}</p>
-              <p className="text-xs text-gray-500 mt-1">{pick('Saldo awal', 'Opening balance')} {privateAmount(formatCurrency(account.openingBalance))}</p>
-            </button>;
-          })}
-        </div>
-        {fundTransfers.length > 0 && <div className="mt-4 pt-4 border-t border-gray-200"><p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Transfer terbaru</p>{fundTransfers.slice(0, 3).map((transfer) => <div key={transfer.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 text-sm"><span className="min-w-0 text-gray-600">{fundSourceLabels[transfer.fromSource]} → {fundSourceLabels[transfer.toSource]} · {new Date(`${transfer.date}T00:00:00`).toLocaleDateString('id-ID')}</span><div className="flex items-center justify-between sm:justify-end gap-2 shrink-0"><span className="font-medium tabular-nums">{privateAmount(formatCurrency(transfer.amount))}</span><button aria-label="Hapus transfer" onClick={() => void handleDeleteTransfer(transfer.id)} className="p-1.5 text-red-500 rounded-md hover:bg-red-50"><Trash2 className="w-4 h-4" /></button></div></div>)}</div>}
-      </section>
-
-      {/* Recurring transactions */}
-      <section id="recurring" className="finance-recurring-section bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200">
-        <div className="finance-recurring-header">
-          <div>
-            <p className="finance-section-kicker">{pick('Perencanaan', 'Planning')}</p>
-            <h2 className="font-semibold text-gray-900">{pick('Transaksi Rutin', 'Recurring Transactions')}</h2>
-            <p className="text-sm text-gray-500">{pick('Pantau tagihan, pemasukan, dan jadwal keuangan yang berulang.', 'Track recurring bills, income, and scheduled finances.')}</p>
-          </div>
-          <select className="schedule-filter" aria-label={pick('Status jadwal', 'Schedule status')} value={scheduleFilter} onChange={event => setScheduleFilter(event.target.value)}>
-            <option value="all">{pick('Semua jadwal', 'All schedules')}</option>
-            <option value="active">{pick('Aktif', 'Active')}</option>
-            <option value="paused">{pick('Dijeda', 'Paused')}</option>
-          </select>
-          <button type="button" onClick={openRecurringCreate} className="finance-recurring-add"><Plus className="h-4 w-4" />{pick('Tambah Jadwal', 'Add Schedule')}</button>
-        </div>
-        <BalanceForecast compact />
-        {recurringTransactions.length > 0 ? (
-          <div className="finance-recurring-list">
-            {!schedules.length && <p className="py-4 text-sm text-gray-500">{pick('Tidak ada jadwal dengan status ini.', 'No schedules with this status.')}</p>}
-            {schedules.map((item) => {
-              const today = getLocalDateValue();
-              const dueState = !item.isActive ? 'paused' : item.nextDueDate < today ? 'overdue' : item.nextDueDate === today ? 'today' : 'upcoming';
-              const dueLabel = dueState === 'paused' ? pick('Dijeda', 'Paused') : dueState === 'overdue' ? pick('Terlambat', 'Overdue') : dueState === 'today' ? pick('Hari ini', 'Today') : pick('Mendatang', 'Upcoming');
-              const frequencyLabel = item.frequency === 'weekly' ? pick('Mingguan', 'Weekly') : item.frequency === 'yearly' ? pick('Tahunan', 'Yearly') : pick('Bulanan', 'Monthly');
-              return <article key={item.id} className={`finance-recurring-item is-${dueState}`}>
-                <div className="finance-recurring-icon"><Repeat2 className="h-4 w-4" /></div>
-                <div className="finance-recurring-main">
-                  <div className="finance-recurring-title"><strong>{item.name}</strong><span className={`finance-recurring-status is-${dueState}`}>{dueLabel}</span></div>
-                  <p>{item.category}{item.subcategory ? ` · ${item.subcategory}` : ''} · {frequencyLabel} · {fundSourceLabels[item.fundSource] || item.fundSource}</p>
+      <div id="finance-tab-content">
+        {activeTab === 'history' && (
+          <div id="finance-history" className="finance-history-section bg-white rounded-xl shadow-sm border border-gray-200 scroll-mt-6">
+            <div className="p-6">
+              <div className="finance-history-header">
+                <div>
+                  <h3 className="font-semibold text-gray-900">{!historyDate ? pick('Semua transaksi', 'All transactions') : historyDate === getLocalDateValue() ? pick('Transaksi Hari Ini', 'Today’s transactions') : selectedHistoryDateLabel}</h3>
+                  <p className="text-sm text-gray-500">{filteredTransactions.length} {pick('transaksi ditemukan', 'transactions found')} · <button type="button" className="text-blue-600 font-medium" onClick={() => setHistoryDate(historyDate ? '' : getLocalDateValue())}>{historyDate ? pick('Semua tanggal', 'All dates') : pick('Hari ini', 'Today')}</button></p>
                 </div>
-                <div className={`finance-recurring-amount ${item.transactionType === 'income' ? 'is-income' : 'is-expense'}`}><strong>{item.transactionType === 'income' ? '+' : '-'}{privateAmount(formatCurrency(item.amount))}</strong><span>{new Date(item.nextDueDate + 'T00:00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
-                <div className="finance-recurring-actions">
-                  {item.isActive && <button type="button" className="finance-recurring-record" onClick={() => void handleRecordRecurring(item.id)} disabled={recordingRecurring === item.id}>{recordingRecurring === item.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}<span>{pick('Catat sekarang', 'Record now')}</span></button>}
-                  <button type="button" onClick={() => void handleToggleRecurring(item.id)} aria-label={item.isActive ? pick('Jeda jadwal', 'Pause schedule') : pick('Aktifkan jadwal', 'Activate schedule')}>{item.isActive ? <PauseCircle className="h-4 w-4" /> : <PlayCircle className="h-4 w-4" />}</button>
-                  <button type="button" onClick={() => openRecurringEdit(item.id)} aria-label={pick('Edit jadwal', 'Edit schedule')}><Pencil className="h-4 w-4" /></button>
-                  <button type="button" className="is-delete" onClick={() => void handleDeleteRecurring(item.id)} aria-label={pick('Hapus jadwal', 'Delete schedule')}><Trash2 className="h-4 w-4" /></button>
+                <div className="finance-history-tools">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder={pick('Cari transaksi...', 'Search transactions...')} className="w-full sm:w-56 pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                  <div className="finance-history-date relative">
+                    <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    <input
+                      type="date"
+                      aria-label={pick('Filter transaksi berdasarkan tanggal', 'Filter transactions by date')}
+                      value={historyDate}
+                      onChange={(event) => setHistoryDate(event.target.value || getLocalDateValue())}
+                      className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div className="relative">
+                    <select aria-label={pick('Jenis transaksi', 'Transaction type')} value={historyType} onChange={(event) => setHistoryType(event.target.value as typeof historyType)} className="finance-history-type pl-3 pr-10 py-2 border border-gray-200 rounded-lg text-sm bg-white">
+                      <option value="all">{pick('Semua jenis', 'All types')}</option>
+                      <option value="income">{pick('Pemasukan', 'Income')}</option>
+                      <option value="expense">{pick('Pengeluaran', 'Expenses')}</option>
+                    </select>
+                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                  </div>
                 </div>
-              </article>;
-            })}
-          </div>
-        ) : <div className="finance-recurring-empty"><Repeat2 className="h-5 w-5" /><div><strong>{pick('Belum ada transaksi rutin', 'No recurring transactions yet')}</strong><p>{pick('Tambahkan tagihan, gaji, atau investasi rutin agar tidak terlewat.', 'Add recurring bills, income, or investments so nothing gets missed.')}</p></div></div>}
-      </section>
-
-      {/* Budget */}
-      <div className="finance-budget-section bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200">
-        <div className="space-y-4">
-          <div className="finance-budget-header">
-            <div>
-              <h3 className="font-semibold text-gray-900">Budget</h3>
-              <p className="text-sm text-gray-500">{pick(`Perhitungan periode yang mencakup ${budgetDateLabel}`, `Period calculation covering ${budgetDateLabel}`)}</p>
-            </div>
-            <div className="finance-budget-actions">
-              <div className="finance-budget-date relative">
-                <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                <input
-                  type="date"
-                  aria-label="Pilih tanggal acuan budget"
-                  value={budgetDate}
-                  onChange={(event) => {
-                    const selectedDate = event.target.value || getLocalDateValue();
-                    setBudgetDate(selectedDate);
-                    setHistoryDate(selectedDate);
-                  }}
-                  className="pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm bg-white"
-                />
               </div>
-              <button
-                onClick={openAddBudget}
-                className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100"
-              >
-                <Plus className="w-4 h-4" /> {pick('Atur Budget', 'Set Budget')}
-              </button>
+              <div className="space-y-3">
+                {filteredTransactions.map((expense) => (
+                  <div
+                    key={expense.id}
+                    id={`transaction-${expense.id}`}
+                    className={`finance-history-row ${highlightId === expense.id ? 'is-saved' : ''} ${expense.transactionType === 'income' ? 'finance-history-income' : 'finance-history-expense'}`}
+                  >
+                    <div className="flex-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <p className="font-medium text-gray-900">{expense.merchant || 'Tanpa sumber/merchant'}</p>
+                        <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded-full">
+                          {expense.category}
+                        </span>
+                        {expense.subcategory && <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">{expense.subcategory}</span>}
+                        <span className={`px-2 py-0.5 text-xs rounded-full ${expense.transactionType === 'income' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                          {expense.transactionType === 'income' ? pick('Pemasukan', 'Income') : pick('Pengeluaran', 'Expense')}
+                        </span>
+                        {expense.predictedCategory && typeof expense.confidence === 'number' && (
+                          <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">
+                            Kategori otomatis: {(expense.confidence * 100).toFixed(0)}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-gray-600">
+                        {[new Date(expense.date + 'T00:00:00').toLocaleDateString(locale), expense.paymentMethod, fundSourceLabels[expense.fundSource]].filter(Boolean).join(' · ')}
+                      </p>
+                      {expense.notes && <p className="text-sm text-gray-500 mt-1">{expense.notes}</p>}
+                    </div>
+
+                    <div className="finance-history-amount">
+                      <p className={`font-semibold ${expense.transactionType === 'income' ? 'text-green-600' : 'text-red-600'}`} style={{ whiteSpace: 'nowrap' }}>
+                        {financialValuesHidden ? '' : expense.transactionType === 'income' ? '+' : '-'}{privateAmount(formatCurrency(expense.amount))}
+                      </p>
+
+                      {expense.hasReceipt && (
+                        <button onClick={() => handleViewReceipt(expense.id)} className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg" title="Lihat foto struk">
+                          <Camera className="w-4 h-4" />
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => openExpenseEditor(expense)}
+                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
+                        title="Edit"
+                      >
+                        {/* icon kecil tanpa import Pencil biar simpel */}
+                        ✎
+                      </button>
+
+                      <button
+                        onClick={() => handleDeleteExpense(expense.id)}
+                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                        title="Hapus"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {filteredTransactions.length === 0 && (
+                  <div className="finance-history-empty">
+                    <div className="finance-history-empty-icon"><CalendarDays className="w-5 h-5" /></div>
+                    <p className="font-medium text-gray-700">{pick('Belum ada transaksi', 'No transactions yet')}</p>
+                    <p className="text-sm text-gray-500 mt-1">{historyDate ? pick('Tidak ada transaksi pada ', 'No transactions on ') + selectedHistoryDateLabel : pick('Tidak ada hasil', 'No results')}</p>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
+        )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {budgetOverview.map((budget) => {
-              const isOverBudget = budget.remaining < 0;
-
-              return (
-                <div key={budget.id} className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="font-medium text-gray-900">{budget.category}</span>
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      <span className="px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 rounded-full">{fundSourceLabels[budget.fundSource]}</span>
-                      <span className="px-2 py-1 text-xs font-medium text-blue-700 bg-blue-100 rounded-full">{budgetPeriodLabels[budget.period] || budget.period}</span>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-end justify-between gap-3 mb-2">
-                      <div>
-                        <p className="text-xs text-gray-500">{pick('Terpakai', 'Used')}</p>
-                        <p className="font-semibold text-gray-900">{privateAmount(formatCurrency(budget.spent))}</p>
-                      </div>
-                      <p className="text-sm text-gray-500">{pick('dari', 'of')} {privateAmount(formatCurrency(budget.amount))}</p>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
-                      <div
-                        className={`h-2 rounded-full ${isOverBudget ? 'bg-red-500' : budget.percentage >= 80 ? 'bg-amber-500' : 'bg-blue-500'}`}
-                        style={{ width: financialValuesHidden ? '0%' : `${Math.min(budget.percentage, 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className={isOverBudget ? 'text-red-600 font-medium' : 'text-gray-500'}>
-                      {isOverBudget ? pick(`Melebihi ${privateAmount(formatCurrency(Math.abs(budget.remaining)))}`, `Over by ${privateAmount(formatCurrency(Math.abs(budget.remaining)))}`) : pick(`Sisa ${privateAmount(formatCurrency(budget.remaining))}`, `${privateAmount(formatCurrency(budget.remaining))} remaining`)}
-                    </span>
-                    <span className={isOverBudget ? 'text-red-600 font-medium' : 'text-gray-500'}>
-                      {privatePercentage(`${Math.round(budget.percentage)}%`)}
-                      {isOverBudget && <AlertTriangle className="inline-block w-3.5 h-3.5 ml-1" />}
-                    </span>
-                  </div>
-                  <div className="finance-budget-breakdown">
-                    <button
-                      type="button"
-                      onClick={() => setExpandedBudgets((current) => {
-                        const next = new Set(current);
-                        if (next.has(budget.id)) next.delete(budget.id);
-                        else next.add(budget.id);
-                        return next;
-                      })}
-                      aria-expanded={expandedBudgets.has(budget.id)}
-                    >
-                      <span>{pick('Distribusi subkategori', 'Subcategory distribution')} ({budget.subcategoryBreakdown.length})</span>
-                      <ChevronDown className={`h-4 w-4 transition-transform ${expandedBudgets.has(budget.id) ? 'rotate-180' : ''}`} />
-                    </button>
-                    {expandedBudgets.has(budget.id) && (
-                      <div className="finance-budget-breakdown-list">
-                        {budget.subcategoryBreakdown.length > 0 ? budget.subcategoryBreakdown.map((item) => (
-                          <div key={item.name} className="finance-budget-breakdown-row">
-                            <div><span>{item.name}</span><strong>{privateAmount(formatCurrency(item.amount))}</strong></div>
-                            <div className="finance-budget-breakdown-track"><i style={{ width: financialValuesHidden ? '0%' : `${Math.min(item.categoryPercentage, 100)}%` }} /></div>
-                            <small><span>{privatePercentage(`${Math.round(item.categoryPercentage)}%`)} {pick('dari pengeluaran', 'of spending')}</span><span>{privatePercentage(`${Math.round(item.budgetPercentage)}%`)} {pick('dari budget', 'of budget')}</span></small>
-                          </div>
-                        )) : <p>{pick('Belum ada transaksi pada periode ini.', 'No transactions in this period yet.')}</p>}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex justify-end gap-2 pt-3 border-t border-gray-200">
-                    <button
-                      type="button"
-                      onClick={() => openEditBudget(budget)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100"
-                    >
-                      <Pencil className="w-3.5 h-3.5" /> {t('common.edit')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteBudget(budget.id)}
-                      disabled={deletingBudget === budget.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 disabled:opacity-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" /> {deletingBudget === budget.id ? pick('Menghapus…', 'Deleting…') : t('common.delete')}
-                    </button>
-                  </div>
+        {activeTab === 'calendar' && (
+          <section className="finance-calendar-section">
+            <div className="finance-calendar-main">
+              <header className="finance-calendar-header">
+                <div>
+                  <p className="finance-section-kicker">{pick('Kalender arus kas', 'Cash-flow calendar')}</p>
+                  <h2>{calendarData.monthLabel}</h2>
+                  <p>{pick('Nominal pada tanggal menunjukkan arus kas bersih hari tersebut.', 'Each date shows that day’s net cash flow.')}</p>
                 </div>
-              );
-            })}
-          </div>
-          {budgetOverview.length === 0 && (
-            <div className="text-center py-8 px-4 border border-dashed border-gray-300 rounded-xl">
-              <p className="font-medium text-gray-700">{pick('Belum ada budget', 'No budgets yet')}</p>
-              <p className="text-sm text-gray-500 mt-1">{pick('Atur batas harian, bulanan, atau tahunan untuk kategori pengeluaran Anda.', 'Set daily, monthly, or yearly limits for your expense categories.')}</p>
+                <div className="finance-calendar-nav" aria-label={pick('Navigasi bulan', 'Month navigation')}>
+                  <button type="button" onClick={() => changeCalendarMonth(-1)} aria-label={pick('Bulan sebelumnya', 'Previous month')}><ChevronLeft className="h-4 w-4" /></button>
+                  <button type="button" className="finance-calendar-today" onClick={() => setCalendarMonth(getLocalDateValue().slice(0, 7))}>{pick('Bulan ini', 'This month')}</button>
+                  <button type="button" onClick={() => changeCalendarMonth(1)} aria-label={pick('Bulan berikutnya', 'Next month')}><ChevronRight className="h-4 w-4" /></button>
+                </div>
+              </header>
+              <div className="finance-calendar-legend" aria-label={pick('Keterangan kalender', 'Calendar legend')}>
+                <span><i className="finance-calendar-dot finance-calendar-dot-positive" />{pick('Surplus', 'Surplus')}</span>
+                <span><i className="finance-calendar-dot finance-calendar-dot-negative" />{pick('Defisit', 'Deficit')}</span>
+                <span><i className="finance-calendar-dot finance-calendar-dot-today" />{pick('Hari ini', 'Today')}</span>
+              </div>
+              <div className="finance-calendar-weekdays" aria-hidden="true">
+                {(locale.startsWith('id') ? ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((day) => <span key={day}>{day}</span>)}
+              </div>
+              <div className="finance-calendar-grid">
+                {calendarData.days.map((day) => {
+                  const isToday = day.dateValue === getLocalDateValue();
+                  const isSelected = day.dateValue === historyDate;
+                  const state = day.count === 0 ? 'empty' : day.net >= 0 ? 'positive' : 'negative';
+                  return <button
+                    type="button"
+                    key={day.dateValue}
+                    onClick={() => selectCalendarDate(day.dateValue)}
+                    className={`finance-calendar-day is-${state}${day.inMonth ? '' : ' is-outside'}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
+                    aria-label={`${day.date.toLocaleDateString(locale, { dateStyle: 'long' })}${day.count ? `, ${day.count} ${pick('transaksi', 'transactions')}` : ''}`}
+                  >
+                    <span>{day.date.getDate()}</span>
+                    {day.count > 0 && <small>{financialValuesHidden ? '•••' : `${day.net >= 0 ? '+' : '−'}${compactAmount(day.net, locale)}`}</small>}
+                  </button>;
+                })}
+              </div>
             </div>
-          )}
-        </div>
+            <aside className="finance-calendar-insights">
+              <div className="finance-calendar-insights-heading">
+                <ReceiptText className="h-5 w-5" />
+                <div><h3>{pick('Sorotan bulan ini', 'This month’s highlights')}</h3><p>{fundSourceLabels[summarySource]}</p></div>
+              </div>
+              <dl>
+                <div><dt><CalendarDays className="h-4 w-4" />{pick('Hari aktif', 'Active days')}</dt><dd>{calendarData.activeDays}/{calendarData.daysInMonth}</dd></div>
+                <div><dt><ReceiptText className="h-4 w-4" />{pick('Rata-rata pengeluaran/hari', 'Average expense/day')}</dt><dd>{privateAmount(formatCurrency(calendarData.averageExpense))}</dd></div>
+                <div><dt><AlertTriangle className="h-4 w-4" />{pick('Hari paling boros', 'Highest-spending day')}</dt><dd className="text-red-600">{calendarData.highestExpense ? privateAmount(formatCurrency(calendarData.highestExpense[1])) : '-'}</dd>{calendarData.highestExpense && <small>{new Date(`${calendarData.highestExpense[0]}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short', weekday: 'short' })}</small>}</div>
+                <div><dt><TrendingUp className="h-4 w-4" />{pick('Pemasukan terbesar', 'Largest income')}</dt><dd className="text-green-600">{calendarData.largestIncome ? privateAmount(formatCurrency(calendarData.largestIncome.amount)) : '-'}</dd>{calendarData.largestIncome && <small>{new Date(`${calendarData.largestIncome.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short', weekday: 'short' })}</small>}</div>
+              </dl>
+            </aside>
+          </section>
+        )}
+
+        {activeTab === 'budget' && (
+          <div className="finance-budget-section bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200">
+            <div className="space-y-4">
+              <div className="finance-budget-header">
+                <div>
+                  <h3 className="font-semibold text-gray-900">Budget</h3>
+                  <p className="text-sm text-gray-500">{pick(`Perhitungan periode yang mencakup ${budgetDateLabel}`, `Period calculation covering ${budgetDateLabel}`)}</p>
+                </div>
+                <div className="finance-budget-actions">
+                  <div className="finance-budget-date relative">
+                    <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    <input
+                      type="date"
+                      aria-label="Pilih tanggal acuan budget"
+                      value={budgetDate}
+                      onChange={(event) => {
+                        const selectedDate = event.target.value || getLocalDateValue();
+                        setBudgetDate(selectedDate);
+                        setHistoryDate(selectedDate);
+                      }}
+                      className="pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm bg-white"
+                    />
+                  </div>
+                  <button
+                    onClick={openAddBudget}
+                    className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100"
+                  >
+                    <Plus className="w-4 h-4" /> {pick('Atur Budget', 'Set Budget')}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                {budgetOverview.map((budget) => {
+                  const isOverBudget = budget.remaining < 0;
+
+                  return (
+                    <div key={budget.id} className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="font-medium text-gray-900">{budget.category}</span>
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <span className="px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 rounded-full">{fundSourceLabels[budget.fundSource]}</span>
+                          <span className="px-2 py-1 text-xs font-medium text-blue-700 bg-blue-100 rounded-full">{budgetPeriodLabels[budget.period] || budget.period}</span>
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex items-end justify-between gap-3 mb-2">
+                          <div>
+                            <p className="text-xs text-gray-500">{pick('Terpakai', 'Used')}</p>
+                            <p className="font-semibold text-gray-900">{privateAmount(formatCurrency(budget.spent))}</p>
+                          </div>
+                          <p className="text-sm text-gray-500">{pick('dari', 'of')} {privateAmount(formatCurrency(budget.amount))}</p>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                          <div
+                            className={`h-2 rounded-full ${isOverBudget ? 'bg-red-500' : budget.percentage >= 80 ? 'bg-amber-500' : 'bg-blue-500'}`}
+                            style={{ width: financialValuesHidden ? '0%' : `${Math.min(budget.percentage, 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className={isOverBudget ? 'text-red-600 font-medium' : 'text-gray-500'}>
+                          {isOverBudget ? pick(`Melebihi ${privateAmount(formatCurrency(Math.abs(budget.remaining)))}`, `Over by ${privateAmount(formatCurrency(Math.abs(budget.remaining)))}`) : pick(`Sisa ${privateAmount(formatCurrency(budget.remaining))}`, `${privateAmount(formatCurrency(budget.remaining))} remaining`)}
+                        </span>
+                        <span className={isOverBudget ? 'text-red-600 font-medium' : 'text-gray-500'}>
+                          {privatePercentage(`${Math.round(budget.percentage)}%`)}
+                          {isOverBudget && <AlertTriangle className="inline-block w-3.5 h-3.5 ml-1" />}
+                        </span>
+                      </div>
+                      <div className="finance-budget-breakdown">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedBudgets((current) => {
+                            const next = new Set(current);
+                            if (next.has(budget.id)) next.delete(budget.id);
+                            else next.add(budget.id);
+                            return next;
+                          })}
+                          aria-expanded={expandedBudgets.has(budget.id)}
+                        >
+                          <span>{pick('Distribusi subkategori', 'Subcategory distribution')} ({budget.subcategoryBreakdown.length})</span>
+                          <ChevronDown className={`h-4 w-4 transition-transform ${expandedBudgets.has(budget.id) ? 'rotate-180' : ''}`} />
+                        </button>
+                        {expandedBudgets.has(budget.id) && (
+                          <div className="finance-budget-breakdown-list">
+                            {budget.subcategoryBreakdown.length > 0 ? budget.subcategoryBreakdown.map((item) => (
+                              <div key={item.name} className="finance-budget-breakdown-row">
+                                <div><span>{item.name}</span><strong>{privateAmount(formatCurrency(item.amount))}</strong></div>
+                                <div className="finance-budget-breakdown-track"><i style={{ width: financialValuesHidden ? '0%' : `${Math.min(item.categoryPercentage, 100)}%` }} /></div>
+                                <small><span>{privatePercentage(`${Math.round(item.categoryPercentage)}%`)} {pick('dari pengeluaran', 'of spending')}</span><span>{privatePercentage(`${Math.round(item.budgetPercentage)}%`)} {pick('dari budget', 'of budget')}</span></small>
+                              </div>
+                            )) : <p>{pick('Belum ada transaksi pada periode ini.', 'No transactions in this period yet.')}</p>}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex justify-end gap-2 pt-3 border-t border-gray-200">
+                        <button
+                          type="button"
+                          onClick={() => openEditBudget(budget)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100"
+                        >
+                          <Pencil className="w-3.5 h-3.5" /> {t('common.edit')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBudget(budget.id)}
+                          disabled={deletingBudget === budget.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> {deletingBudget === budget.id ? pick('Menghapus…', 'Deleting…') : t('common.delete')}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {budgetOverview.length === 0 && (
+                <div className="text-center py-8 px-4 border border-dashed border-gray-300 rounded-xl">
+                  <p className="font-medium text-gray-700">{pick('Belum ada budget', 'No budgets yet')}</p>
+                  <p className="text-sm text-gray-500 mt-1">{pick('Atur batas harian, bulanan, atau tahunan untuk kategori pengeluaran Anda.', 'Set daily, monthly, or yearly limits for your expense categories.')}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'more' && (
+          <div className="space-y-6">
+            <section className="finance-funds-section bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div><h3 className="font-semibold text-gray-900">{pick('Sumber Saldo', 'Fund Sources')}</h3><p className="text-sm text-gray-500">{pick('Saldo rekening dan cash dihitung dari saldo awal, transaksi, serta transfer.', 'Account and cash balances include opening balances, transactions, and transfers.')}</p></div>
+                <div className="flex flex-col sm:flex-row gap-2"><button type="button" onClick={openNewAccountDialog} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"><Plus className="w-4 h-4" /> {pick('Tambah Sumber', 'Add Source')}</button><button type="button" onClick={() => { const [first, second] = fundAccounts; if (first && second) setTransferForm((current) => ({ ...current, fromSource: first.source, toSource: second.source })); setTransferDialog(true); }} disabled={fundAccounts.length < 2} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 disabled:opacity-50"><ArrowRightLeft className="w-4 h-4" /> {pick('Transfer Saldo', 'Transfer Funds')}</button></div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {fundAccounts.map((account) => {
+                  const Icon = account.source === 'bank' ? Landmark : Banknote;
+                  return <button key={account.source} type="button" onClick={() => openAccountDialog(account.source)} className="text-left min-w-0 rounded-xl border border-gray-200 p-4 hover:border-blue-300 hover:bg-blue-50/30 transition-colors">
+                    <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 text-sm text-gray-600"><Icon className="w-4 h-4" />{account.name}</span><Pencil className="w-4 h-4 text-gray-400" /></div>
+                    <p className={`mt-3 text-xl font-semibold tabular-nums ${account.balance < 0 ? 'text-red-600' : 'text-gray-900'}`}>{privateAmount(formatCurrency(account.balance))}</p>
+                    <p className="text-xs text-gray-500 mt-1">{pick('Saldo awal', 'Opening balance')} {privateAmount(formatCurrency(account.openingBalance))}</p>
+                  </button>;
+                })}
+              </div>
+              {fundTransfers.length > 0 && <div className="mt-4 pt-4 border-t border-gray-200"><p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Transfer terbaru</p>{fundTransfers.slice(0, 3).map((transfer) => <div key={transfer.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 text-sm"><span className="min-w-0 text-gray-600">{fundSourceLabels[transfer.fromSource]} → {fundSourceLabels[transfer.toSource]} · {new Date(`${transfer.date}T00:00:00`).toLocaleDateString('id-ID')}</span><div className="flex items-center justify-between sm:justify-end gap-2 shrink-0"><span className="font-medium tabular-nums">{privateAmount(formatCurrency(transfer.amount))}</span><button aria-label="Hapus transfer" onClick={() => void handleDeleteTransfer(transfer.id)} className="p-1.5 text-red-500 rounded-md hover:bg-red-50"><Trash2 className="w-4 h-4" /></button></div></div>)}</div>}
+            </section>
+
+            {/* Recurring transactions */}
+            <section id="recurring" className="finance-recurring-section bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200">
+              <div className="finance-recurring-header">
+                <div>
+                  <p className="finance-section-kicker">{pick('Perencanaan', 'Planning')}</p>
+                  <h2 className="font-semibold text-gray-900">{pick('Transaksi Rutin', 'Recurring Transactions')}</h2>
+                  <p className="text-sm text-gray-500">{pick('Pantau tagihan, pemasukan, dan jadwal keuangan yang berulang.', 'Track recurring bills, income, and scheduled finances.')}</p>
+                </div>
+                <select className="schedule-filter" aria-label={pick('Status jadwal', 'Schedule status')} value={scheduleFilter} onChange={event => setScheduleFilter(event.target.value)}>
+                  <option value="all">{pick('Semua jadwal', 'All schedules')}</option>
+                  <option value="active">{pick('Aktif', 'Active')}</option>
+                  <option value="paused">{pick('Dijeda', 'Paused')}</option>
+                </select>
+                <button type="button" onClick={openRecurringCreate} className="finance-recurring-add"><Plus className="h-4 w-4" />{pick('Tambah Jadwal', 'Add Schedule')}</button>
+              </div>
+              <BalanceForecast compact />
+              {recurringTransactions.length > 0 ? (
+                <div className="finance-recurring-list">
+                  {!schedules.length && <p className="py-4 text-sm text-gray-500">{pick('Tidak ada jadwal dengan status ini.', 'No schedules with this status.')}</p>}
+                  {schedules.map((item) => {
+                    const today = getLocalDateValue();
+                    const dueState = !item.isActive ? 'paused' : item.nextDueDate < today ? 'overdue' : item.nextDueDate === today ? 'today' : 'upcoming';
+                    const dueLabel = dueState === 'paused' ? pick('Dijeda', 'Paused') : dueState === 'overdue' ? pick('Terlambat', 'Overdue') : dueState === 'today' ? pick('Hari ini', 'Today') : pick('Mendatang', 'Upcoming');
+                    const frequencyLabel = item.frequency === 'weekly' ? pick('Mingguan', 'Weekly') : item.frequency === 'yearly' ? pick('Tahunan', 'Yearly') : pick('Bulanan', 'Monthly');
+                    return <article key={item.id} className={`finance-recurring-item is-${dueState}`}>
+                      <div className="finance-recurring-icon"><Repeat2 className="h-4 w-4" /></div>
+                      <div className="finance-recurring-main">
+                        <div className="finance-recurring-title"><strong>{item.name}</strong><span className={`finance-recurring-status is-${dueState}`}>{dueLabel}</span></div>
+                        <p>{item.category}{item.subcategory ? ` · ${item.subcategory}` : ''} · {frequencyLabel} · {fundSourceLabels[item.fundSource] || item.fundSource}</p>
+                      </div>
+                      <div className={`finance-recurring-amount ${item.transactionType === 'income' ? 'is-income' : 'is-expense'}`}><strong>{item.transactionType === 'income' ? '+' : '-'}{privateAmount(formatCurrency(item.amount))}</strong><span>{new Date(item.nextDueDate + 'T00:00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+                      <div className="finance-recurring-actions">
+                        {item.isActive && <button type="button" className="finance-recurring-record" onClick={() => void handleRecordRecurring(item.id)} disabled={recordingRecurring === item.id}>{recordingRecurring === item.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}<span>{pick('Catat sekarang', 'Record now')}</span></button>}
+                        <button type="button" onClick={() => void handleToggleRecurring(item.id)} aria-label={item.isActive ? pick('Jeda jadwal', 'Pause schedule') : pick('Aktifkan jadwal', 'Activate schedule')}>{item.isActive ? <PauseCircle className="h-4 w-4" /> : <PlayCircle className="h-4 w-4" />}</button>
+                        <button type="button" onClick={() => openRecurringEdit(item.id)} aria-label={pick('Edit jadwal', 'Edit schedule')}><Pencil className="h-4 w-4" /></button>
+                        <button type="button" className="is-delete" onClick={() => void handleDeleteRecurring(item.id)} aria-label={pick('Hapus jadwal', 'Delete schedule')}><Trash2 className="h-4 w-4" /></button>
+                      </div>
+                    </article>;
+                  })}
+                </div>
+              ) : <div className="finance-recurring-empty"><Repeat2 className="h-5 w-5" /><div><strong>{pick('Belum ada transaksi rutin', 'No recurring transactions yet')}</strong><p>{pick('Tambahkan tagihan, gaji, atau investasi rutin agar tidak terlewat.', 'Add recurring bills, income, or investments so nothing gets missed.')}</p></div></div>}
+            </section>
+          </div>
+        )}
+
       </div>
 
       {showRecurringForm && (
@@ -1582,112 +1737,6 @@ export default function Expenses() {
           </div>
         </div>
       )}
-
-      {/* Transactions List */}
-      <div id="finance-history" className="finance-history-section bg-white rounded-xl shadow-sm border border-gray-200 scroll-mt-6">
-        <div className="p-6">
-          <div className="finance-history-header">
-            <div>
-              <h3 className="font-semibold text-gray-900">{!historyDate ? pick('Semua transaksi', 'All transactions') : historyDate === getLocalDateValue() ? pick('Transaksi Hari Ini', 'Today’s transactions') : selectedHistoryDateLabel}</h3>
-              <p className="text-sm text-gray-500">{filteredTransactions.length} {pick('transaksi ditemukan', 'transactions found')} · <button type="button" className="text-blue-600 font-medium" onClick={() => setHistoryDate(historyDate ? '' : getLocalDateValue())}>{historyDate ? pick('Semua tanggal', 'All dates') : pick('Hari ini', 'Today')}</button></p>
-            </div>
-            <div className="finance-history-tools">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder={pick('Cari transaksi...', 'Search transactions...')} className="w-full sm:w-56 pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" />
-              </div>
-              <div className="finance-history-date relative">
-                <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                <input
-                  type="date"
-                  aria-label={pick('Filter transaksi berdasarkan tanggal', 'Filter transactions by date')}
-                  value={historyDate}
-                  onChange={(event) => setHistoryDate(event.target.value || getLocalDateValue())}
-                  className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div className="relative">
-                <select value={historyType} onChange={(event) => setHistoryType(event.target.value as typeof historyType)} className="finance-history-type pl-3 pr-10 py-2 border border-gray-200 rounded-lg text-sm bg-white">
-                  <option value="all">{pick('Semua jenis', 'All types')}</option>
-                  <option value="income">{pick('Pemasukan', 'Income')}</option>
-                  <option value="expense">{pick('Pengeluaran', 'Expenses')}</option>
-                </select>
-                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-              </div>
-            </div>
-          </div>
-          <div className="space-y-3">
-            {filteredTransactions.map((expense) => (
-              <div
-                key={expense.id}
-                className={`finance-history-row ${expense.transactionType === 'income' ? 'finance-history-income' : 'finance-history-expense'}`}
-              >
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <p className="font-medium text-gray-900">{expense.merchant || 'Tanpa sumber/merchant'}</p>
-                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded-full">
-                      {expense.category}
-                    </span>
-                    {expense.subcategory && <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">{expense.subcategory}</span>}
-                    <span className={`px-2 py-0.5 text-xs rounded-full ${expense.transactionType === 'income' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                      {expense.transactionType === 'income' ? 'Pemasukan' : 'Pengeluaran'}
-                    </span>
-                    {expense.predictedCategory && typeof expense.confidence === 'number' && (
-                      <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">
-                        Kategori otomatis: {(expense.confidence * 100).toFixed(0)}%
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-gray-600">
-                    {new Date(expense.date).toLocaleDateString('id-ID')} • {expense.paymentMethod} • {fundSourceLabels[expense.fundSource]}
-                  </p>
-                  {expense.notes && <p className="text-sm text-gray-500 mt-1">{expense.notes}</p>}
-                </div>
-
-                <div className="finance-history-amount">
-                  <p className={`font-semibold ${expense.transactionType === 'income' ? 'text-green-600' : 'text-red-600'}`} style={{ whiteSpace: 'nowrap' }}>
-                    {financialValuesHidden ? '' : expense.transactionType === 'income' ? '+' : '-'}{privateAmount(formatCurrency(expense.amount))}
-                  </p>
-
-                  {expense.hasReceipt && (
-                    <button onClick={() => handleViewReceipt(expense.id)} className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg" title="Lihat foto struk">
-                      <Camera className="w-4 h-4" />
-                    </button>
-                  )}
-
-                  <button
-                    onClick={() => {
-                      setEditingExpense(expense.id);
-                      setShowAddExpense(false);
-                    }}
-                    className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
-                    title="Edit"
-                  >
-                    {/* icon kecil tanpa import Pencil biar simpel */}
-                    ✎
-                  </button>
-
-                  <button
-                    onClick={() => handleDeleteExpense(expense.id)}
-                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
-                    title="Hapus"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {filteredTransactions.length === 0 && (
-              <div className="finance-history-empty">
-                <div className="finance-history-empty-icon"><CalendarDays className="w-5 h-5" /></div>
-                <p className="font-medium text-gray-700">Belum ada transaksi</p>
-                <p className="text-sm text-gray-500 mt-1">{historyDate ? pick('Tidak ada transaksi pada ', 'No transactions on ') + selectedHistoryDateLabel : pick('Tidak ada hasil', 'No results')}</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
 
       {selectedReceipt && (
         <div className="fixed inset-0 flex items-center justify-center z-50 p-4" style={{ backgroundColor: 'rgba(17, 24, 39, 0.35)', backdropFilter: 'blur(7px)', WebkitBackdropFilter: 'blur(7px)' }} onClick={() => setSelectedReceipt(null)} role="dialog" aria-modal="true" aria-label="Foto struk transaksi">

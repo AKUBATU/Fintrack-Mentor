@@ -212,7 +212,7 @@ interface DataContextType {
   customSubcategories: TransactionSubcategory[]
   recurringTransactions: RecurringTransaction[]
 
-  addExpense(expense: ExpenseInput): Promise<void>
+  addExpense(expense: ExpenseInput): Promise<string>
   updateExpense(id: string, expense: ExpenseInput): Promise<void>
   deleteExpense(id: string): Promise<void>
   addBudget(budget: Omit<Budget, 'id'>): Promise<void>
@@ -642,6 +642,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
     }
     setExpenses((p) => [{ ...payload, hasReceipt, id: String(created.id) }, ...p])
+    return String(created.id)
   }
 
   const updateExpense = async (id: string, e: ExpenseInput) => {
